@@ -1,0 +1,3036 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Estadístico y Mapa Cantón Cuenca | TERRENOSFINAL4</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #ccfbf1;
+      --accent: #0369a1;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.48;
+      font-size: 14px;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .brand h1 { font-size: 17px; font-weight: 700; color: var(--text); }
+    .brand p { font-size: 12px; color: var(--text-muted); }
+
+    .file-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+    .upload-zone {
+      border: 1.5px dashed #94a3b8;
+      background: var(--surface-alt);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      transition: all 0.2s;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--primary);
+      background: #f0fdfa;
+      color: var(--primary);
+    }
+
+    select, input[type="number"], input[type="text"] {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    select:focus, input:focus { border-color: var(--primary); }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover { background: var(--surface-alt); border-color: #cbd5e1; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-accent:hover { background: #075985; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 315px 1fr;
+      gap: 20px;
+      max-width: 1660px;
+      margin: 0 auto;
+      padding: 20px 24px 44px;
+    }
+
+    @media (max-width: 1050px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    aside { display: flex; flex-direction: column; gap: 12px; }
+
+    details.accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    details.accordion summary {
+      list-style: none;
+      padding: 13px 16px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      user-select: none;
+    }
+
+    details.accordion summary::-webkit-details-marker { display: none; }
+    details.accordion summary:hover { background: var(--surface-alt); }
+    details.accordion summary .chevron { font-size: 11px; color: var(--text-muted); transition: transform 0.2s ease; }
+    details.accordion[open] summary .chevron { transform: rotate(180deg); }
+    details.accordion[open] summary { border-bottom: 1px solid var(--border); }
+
+    .accordion-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+    .quick-actions { display: flex; gap: 8px; }
+    .checkbox-list { display: flex; flex-direction: column; gap: 7px; max-height: 220px; overflow-y: auto; }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      padding: 3px 4px;
+      border-radius: 5px;
+    }
+
+    .check-item:hover { background: var(--surface-alt); }
+    .check-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; font-size: 13px; }
+    .check-item input[type="checkbox"] { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
+
+    .pill-count {
+      font-size: 11px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .range-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-group label { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
+    .field-group input { width: 100%; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .seg-btn {
+      border: none;
+      background: var(--surface);
+      padding: 6px 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--text-muted);
+      border-right: 1px solid var(--border);
+      transition: all 0.15s;
+    }
+
+    .seg-btn:last-child { border-right: none; }
+    .seg-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+    main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-title { font-size: 11.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-value { font-size: 21px; font-weight: 700; color: var(--text); margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--primary); margin-top: 2px; font-weight: 500; }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); background: var(--surface-alt); }
+    .tab-btn.active { background: var(--primary-soft); color: var(--primary-hover); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: flex; flex-direction: column; gap: 18px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title { font-size: 15.5px; font-weight: 700; color: var(--text); }
+    .card-subtitle { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Estilos específicos del Mapa de Cuenca */
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .map-controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .map-wrapper {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    #cuencaMap { width: 100%; height: 100%; }
+
+    .map-legend {
+      position: absolute;
+      bottom: 18px;
+      right: 14px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+      z-index: 800;
+      max-width: 230px;
+    }
+
+    .map-legend h4 {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.03em;
+    }
+
+    .legend-row { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+    .legend-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.2); }
+
+    .map-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .leaflet-popup-content {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12.5px;
+      line-height: 1.45;
+      min-width: 210px;
+    }
+
+    .popup-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--primary-hover);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .popup-grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+    .popup-label { color: var(--text-muted); font-weight: 600; }
+
+    .zonal-pin {
+      background: #0f766e;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      text-align: center;
+    }
+
+    /* Estilos Módulo Estadístico y Regresión Lineal */
+    .vars-banner {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .var-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: var(--surface-alt);
+      border-left: 4px solid var(--primary);
+    }
+
+    .var-box.response { border-left-color: var(--accent); }
+
+    .var-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      margin-bottom: 6px;
+    }
+
+    .var-box.response .var-tag { background: #e0f2fe; color: #075985; }
+    .var-name { font-size: 15px; font-weight: 700; color: var(--text); }
+    .var-desc { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; }
+
+    .two-col-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 650px) {
+      .two-col-grid { grid-template-columns: 1fr; }
+    }
+
+    .stat-box-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .mini-stat {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 13px;
+    }
+
+    .mini-stat-label { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
+    .mini-stat-val { font-size: 17px; font-weight: 700; color: var(--text); margin-top: 3px; }
+    .mini-stat-hint { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .formula-banner {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .formula-code {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #115e59;
+    }
+
+    .interpretation-box {
+      background: #f8fafc;
+      border-left: 3.5px solid var(--accent);
+      border-radius: 6px;
+      padding: 11px 14px;
+      font-size: 13px;
+      color: #1e293b;
+      margin-top: 12px;
+    }
+
+    .interpretation-box strong { color: var(--text); }
+
+    /* Barra visual de correlación de Pearson */
+    .pearson-scale {
+      margin: 10px 0 6px;
+    }
+
+    .pearson-track {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #dc2626 0%, #f59e0b 25%, #e2e8f0 50%, #0284c7 75%, #0f766e 100%);
+      position: relative;
+    }
+
+    .pearson-marker {
+      position: absolute;
+      top: -4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+      transform: translateX(-50%);
+      transition: left 0.25s ease;
+    }
+
+    .pearson-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      font-weight: 600;
+    }
+
+    /* Panel interactivo Función de Costo J(theta0, theta1) */
+    .cost-sim-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .cost-sim-grid { grid-template-columns: 1fr; }
+    }
+
+    .theta-controls {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .theta-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .theta-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .cost-comparison {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .cost-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+    }
+
+    .cost-pill span { display: block; font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .cost-pill strong { font-size: 14px; color: var(--text); }
+
+    /* Gráficos */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-container { position: relative; height: 310px; width: 100%; }
+
+    /* Tablas */
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 560px;
+    }
+
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    thead { background: var(--surface-alt); position: sticky; top: 0; z-index: 5; }
+    th {
+      padding: 11px 12px;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    th:hover { background: #eef2f6; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody tr:hover { background: #f8fafc; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .badge-si { background: #dcfce7; color: #166534; }
+    .badge-no { background: #fee2e2; color: #991b1b; }
+    .badge-urb { background: #e0f2fe; color: #075985; }
+    .badge-rur { background: #fef3c7; color: #92400e; }
+
+    .link-btn { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .link-btn:hover { text-decoration: underline; }
+
+    .status-bar { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+    .dot-live { width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">T4</div>
+    <div>
+      <h1>Explorador Geográfico y Modelo Estadístico · Cantón Cuenca</h1>
+      <p id="datasetSubtitle">Base cargada: TERRENOSFINAL4 (195 registros · Relación Metraje vs. Valor Económico)</p>
+    </div>
+  </div>
+
+  <div class="file-controls">
+    <label class="upload-zone" id="dropZone" title="Cargar archivo Excel o CSV">
+      <span>📂 Cargar archivo (.xlsx / .csv)</span>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
+    </label>
+    <select id="sheetSelector" style="display:none;" title="Seleccionar hoja de Excel"></select>
+    <button class="btn" id="btnResetAll" title="Restablecer filtros">↺ Restablecer filtros</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- PANEL LATERAL DE FILTROS -->
+  <aside>
+    <details class="accordion" open>
+      <summary>
+        <span>1. Parroquias</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <div class="quick-actions">
+          <button class="btn btn-sm" id="btnParroquiasAll">Seleccionar todas</button>
+          <button class="btn btn-sm" id="btnParroquiasNone">Limpiar</button>
+        </div>
+        <div class="checkbox-list" id="parroquiaFilters"></div>
+      </div>
+    </details>
+
+    <details class="accordion" open>
+      <summary>
+        <span>2. Valor por m² (USD/m²)</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <div class="range-grid">
+          <div class="field-group">
+            <label for="minM2">Mínimo ($/m²)</label>
+            <input type="number" id="minM2" step="1" />
+          </div>
+          <div class="field-group">
+            <label for="maxM2">Máximo ($/m²)</label>
+            <input type="number" id="maxM2" step="1" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label>Ajuste rápido de techo máximo: <strong id="sliderM2Label">$1,600</strong>/m²</label>
+          <input type="range" id="sliderMaxM2" />
+        </div>
+      </div>
+    </details>
+
+    <details class="accordion">
+      <summary>
+        <span>3. Metraje (m²) y Valor Total ($)</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <div class="range-grid">
+          <div class="field-group">
+            <label for="minArea">Metraje mín. (m²)</label>
+            <input type="number" id="minArea" step="10" />
+          </div>
+          <div class="field-group">
+            <label for="maxArea">Metraje máx. (m²)</label>
+            <input type="number" id="maxArea" step="10" />
+          </div>
+        </div>
+        <div class="range-grid">
+          <div class="field-group">
+            <label for="minPrice">Valor mín. ($)</label>
+            <input type="number" id="minPrice" step="1000" />
+          </div>
+          <div class="field-group">
+            <label for="maxPrice">Valor máx. ($)</label>
+            <input type="number" id="maxPrice" step="1000" />
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="accordion" open>
+      <summary>
+        <span>4. Características e Infraestructura</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <div class="field-group">
+          <label>Zona (Rural / Urbano)</label>
+          <div class="seg-group" data-filter="zona">
+            <button class="seg-btn active" data-val="ALL">Todos</button>
+            <button class="seg-btn" data-val="Rural">Rural</button>
+            <button class="seg-btn" data-val="Urbano">Urbano</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Servicios Básicos</label>
+          <div class="seg-group" data-filter="servicios">
+            <button class="seg-btn active" data-val="ALL">Todos</button>
+            <button class="seg-btn" data-val="Si">Sí</button>
+            <button class="seg-btn" data-val="No">No</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Alcantarillado</label>
+          <div class="seg-group" data-filter="alcantarillado">
+            <button class="seg-btn active" data-val="ALL">Todos</button>
+            <button class="seg-btn" data-val="Si">Sí</button>
+            <button class="seg-btn" data-val="No">No</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Topografía (Plano / Irregular)</label>
+          <div class="seg-group" data-filter="topografia">
+            <button class="seg-btn active" data-val="ALL">Todos</button>
+            <button class="seg-btn" data-val="Plano">Plano</button>
+            <button class="seg-btn" data-val="Irregular">Irregular</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="accordion">
+      <summary>
+        <span>5. Variables y Columnas Visibles</span>
+        <span class="chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <div class="field-group">
+          <label for="metricSelector">Variable / Métrica para Gráficos</label>
+          <select id="metricSelector">
+            <option value="avg_m2">Promedio Valor por m² ($/m²)</option>
+            <option value="med_m2">Mediana Valor por m² ($/m²)</option>
+            <option value="count">Cantidad de Terrenos (N°)</option>
+            <option value="avg_area">Promedio de Metraje (m²)</option>
+            <option value="avg_price">Promedio Valor Total ($)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label>Columnas activas en la Tabla</label>
+          <div class="checkbox-list" id="columnToggles"></div>
+        </div>
+      </div>
+    </details>
+  </aside>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main>
+    <!-- KPIs GLOBALES -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-title">Muestra Analizada (n)</div>
+        <div class="kpi-value" id="kpiCount">195</div>
+        <div class="kpi-sub" id="kpiCountSub">100% de la base</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Media Metraje (X̄)</div>
+        <div class="kpi-value" id="kpiAvgArea">3,674 m²</div>
+        <div class="kpi-sub" id="kpiMedArea">Mediana: 1,436 m²</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Media Valor Económico (Ȳ)</div>
+        <div class="kpi-value" id="kpiAvgPrice">$284,450</div>
+        <div class="kpi-sub" id="kpiSumPrice">Suma: $55.47M</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Correlación Pearson (r)</div>
+        <div class="kpi-value" id="kpiPearson">0.2970</div>
+        <div class="kpi-sub" id="kpiR2Sub">R² = 8.82% explicado</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Promedio Valor / m²</div>
+        <div class="kpi-value" id="kpiAvgM2">$183.00</div>
+        <div class="kpi-sub" id="kpiRangeM2">Rango: $3.28 – $1,597.80</div>
+      </div>
+    </section>
+
+    <!-- BARRA DE PESTAÑAS -->
+    <div class="tabs-bar">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tabMap">🗺️ Mapa Cantón Cuenca</button>
+        <button class="tab-btn" data-tab="tabStats">📐 Regresión y Dispersión</button>
+        <button class="tab-btn" data-tab="tabCharts">📊 Gráficos por Parroquia</button>
+        <button class="tab-btn" data-tab="tabTable">📋 Tabla de Datos</button>
+        <button class="tab-btn" data-tab="tabSummary">📑 Resumen por Parroquia</button>
+      </div>
+      <div class="status-bar">
+        <span class="dot-live"></span>
+        <span id="statusText">Mostrando 195 terrenos</span>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 1: MAPA CANTÓN CUENCA -->
+    <section id="tabMap" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Proyección Geográfica en Cantón Cuenca – Azuay, Ecuador</h2>
+          <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+            <input type="checkbox" id="toggleCantonBorder" checked style="accent-color:var(--primary);" />
+            <span>Mostrar perímetro del Cantón Cuenca</span>
+          </label>
+        </div>
+
+        <div class="map-toolbar">
+          <div class="map-controls-group">
+            <select id="mapViewMode" title="Modo de visualización">
+              <option value="points">Proyección: Todos los terrenos individuales</option>
+              <option value="clusters">Proyección: Resumen agrupado por Parroquia</option>
+            </select>
+
+            <select id="mapColorBy" title="Criterio de color">
+              <option value="parroquia">Color: Por Parroquia</option>
+              <option value="valor_m2">Color: Escala Valor por m² ($/m²)</option>
+              <option value="zona">Color: Rural vs. Urbano</option>
+            </select>
+
+            <select id="mapSizeBy" title="Tamaño de marcador">
+              <option value="fixed">Tamaño: Uniforme</option>
+              <option value="metraje">Tamaño: Proporcional al Metraje (m²)</option>
+              <option value="valor">Tamaño: Proporcional al Valor Total ($)</option>
+            </select>
+
+            <select id="mapBaseLayer" title="Estilo de mapa base">
+              <option value="osm">Mapa Base: Calles (OpenStreetMap)</option>
+              <option value="light">Mapa Base: Claro Minimalista</option>
+              <option value="satellite">Mapa Base: Satélite (Esri)</option>
+            </select>
+          </div>
+
+          <div class="map-controls-group">
+            <button class="btn btn-sm" id="btnZoomCuenca">🎯 Cantón Cuenca</button>
+            <button class="btn btn-sm" id="btnZoomUrban">🏙️ Área Urbana</button>
+            <button class="btn btn-sm" id="btnZoomAll">🌎 Cuenca + Yunguilla</button>
+          </div>
+        </div>
+
+        <div class="map-wrapper">
+          <div id="cuencaMap"></div>
+          <div class="map-legend" id="mapLegend"></div>
+        </div>
+
+        <div class="map-note">
+          <span>💡 Haz clic sobre cualquier marcador para consultar ID, parroquia, metraje, precio/m², servicios y enlace al anuncio.</span>
+          <span id="mapGeoInfo">6 parroquias en Cantón Cuenca (165 lotes) + Santa Isabel / Yunguilla (30 lotes)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: MODELO ESTADÍSTICO, DISPERSIÓN Y REGRESIÓN LINEAL SIMPLE -->
+    <section id="tabStats" class="tab-panel">
+      <!-- 1. IDENTIFICACIÓN DE VARIABLES -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">1. Identificación de Variables del Estudio Econométrico</h2>
+            <p class="card-subtitle">Definición formal de la variable independiente y dependiente sobre la muestra activa (n = <span id="statSampleN">195</span> terrenos)</p>
+          </div>
+        </div>
+        <div class="vars-banner">
+          <div class="var-box">
+            <span class="var-tag">Variable Explicativa / Independiente (X)</span>
+            <div class="var-name">Metraje del Terreno (m²)</div>
+            <div class="var-desc">Superficie física del lote medida en metros cuadrados. Representa el factor predictor utilizado para explicar la variación en el precio de mercado.</div>
+          </div>
+          <div class="var-box response">
+            <span class="var-tag">Variable Respuesta / Dependiente (Y)</span>
+            <div class="var-name">Valor Económico del Terreno (USD)</div>
+            <div class="var-desc">Precio total comercializado del terreno en dólares estadounidenses. Representa la magnitud económica que busca estimarse a partir del metraje.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MEDIDAS DE DISPERSIÓN Y GRÁFICOS -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">2. Medidas de Dispersión para Metraje (X) y Valor Económico (Y)</h2>
+            <p class="card-subtitle">Cálculo muestral (n − 1) y representación gráfica de variabilidad relativa y distribución alrededor de la media</p>
+          </div>
+          <select id="dispDistVarSelector" title="Variable para el histograma de dispersión">
+            <option value="metraje">Distribución y ±1s: Metraje (X)</option>
+            <option value="valor">Distribución y ±1s: Valor Económico (Y)</option>
+          </select>
+        </div>
+
+        <div class="table-wrapper" style="margin-bottom: 16px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Variable</th>
+                <th>Mínimo</th>
+                <th>Máximo</th>
+                <th>Media (X̄ / Ȳ)</th>
+                <th>Rango (Max − Min)</th>
+                <th>Varianza Muestral (s²)</th>
+                <th>Desviación Estándar (s)</th>
+                <th>Coef. de Variación (CV)</th>
+              </tr>
+            </thead>
+            <tbody id="dispersionTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="two-col-grid">
+          <div>
+            <h3 style="font-size:13.5px; font-weight:700; margin-bottom:8px;">Comparación Relativa: Coeficiente de Variación (CV %)</h3>
+            <div class="chart-container" style="height:260px;">
+              <canvas id="dispersionCvChart"></canvas>
+            </div>
+          </div>
+          <div>
+            <h3 style="font-size:13.5px; font-weight:700; margin-bottom:8px;" id="dispHistTitle">Frecuencia y Banda de Dispersión (Media ± 1 Desv. Estándar)</h3>
+            <div class="chart-container" style="height:260px;">
+              <canvas id="dispersionHistChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="interpretation-box" id="dispersionInterpretation"></div>
+      </div>
+
+      <!-- 3. COVARIANZA Y CORRELACIÓN DE PEARSON -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">3. Covarianza y Coeficiente de Correlación Lineal de Pearson</h2>
+            <p class="card-subtitle">Medición de la dirección e intensidad de la asociación lineal conjunta entre Metraje (X) y Valor Económico (Y)</p>
+          </div>
+        </div>
+
+        <div class="stat-box-grid">
+          <div class="mini-stat">
+            <div class="mini-stat-label">Covarianza Muestral (Sxy)</div>
+            <div class="mini-stat-val" id="statCovValue">1,860,819,325.69</div>
+            <div class="mini-stat-hint">Unidades: m² · USD</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Correlación de Pearson (r)</div>
+            <div class="mini-stat-val" id="statPearsonValue">0.2970</div>
+            <div class="mini-stat-hint" id="statPearsonStrength">Asociación positiva débil-moderada</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Determinación Lineal (R² = r²)</div>
+            <div class="mini-stat-val" id="statR2Quick">8.82%</div>
+            <div class="mini-stat-hint">Varianza de Y explicada por X</div>
+          </div>
+        </div>
+
+        <div class="pearson-scale">
+          <div class="pearson-track">
+            <div class="pearson-marker" id="pearsonMarker" style="left: 64.85%;"></div>
+          </div>
+          <div class="pearson-labels">
+            <span>−1.0 (Negativa perfecta)</span>
+            <span>−0.5</span>
+            <span>0.0 (Sin correlación lineal)</span>
+            <span>+0.5</span>
+            <span>+1.0 (Positiva perfecta)</span>
+          </div>
+        </div>
+
+        <div class="interpretation-box" id="correlationInterpretation"></div>
+      </div>
+
+      <!-- 4, 5 y 6. DIAGRAMA DE DISPERSIÓN, REGRESIÓN LINEAL SIMPLE Y EMC -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">4 &amp; 5. Regresión Lineal Simple (MCO), Diagrama de Dispersión y Error Medio Cuadrático (EMC)</h2>
+            <p class="card-subtitle">Ajuste por Mínimos Cuadrados Ordinarios: ŷ = θ₀ + θ₁·x y comparación visual con el modelo interactivo</p>
+          </div>
+          <select id="regScaleSelector">
+            <option value="linear">Escala Ejes: Lineal</option>
+            <option value="logarithmic">Escala Ejes: Logarítmica</option>
+          </select>
+        </div>
+
+        <div class="formula-banner">
+          <div>
+            <span style="font-size:11.5px; font-weight:700; color:#0f766e; text-transform:uppercase;">Ecuación del Modelo Óptimo (MCO):</span>
+            <div class="formula-code" id="regressionEquationText">ŷ = 202,008.49 + 22.4416 · X</div>
+          </div>
+          <div style="font-size:12.5px; color:#115e59; font-weight:600;" id="regressionR2Badge">R² = 0.0882 (8.82%)</div>
+        </div>
+
+        <div class="stat-box-grid">
+          <div class="mini-stat">
+            <div class="mini-stat-label">Intercepto Óptimo (θ̂₀)</div>
+            <div class="mini-stat-val" id="olsInterceptVal">$202,008.49</div>
+            <div class="mini-stat-hint">Valor base estimado cuando X = 0 m²</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Pendiente Óptima (θ̂₁)</div>
+            <div class="mini-stat-val" id="olsSlopeVal">$22.44 / m²</div>
+            <div class="mini-stat-hint">Incremento esperado por cada m² extra</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Coeficiente Determinación (R²)</div>
+            <div class="mini-stat-val" id="olsR2Val">0.0882</div>
+            <div class="mini-stat-hint" id="olsR2PctHint">8.82% de variabilidad explicada</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Error Medio Cuadrático (EMC)</div>
+            <div class="mini-stat-val" id="olsMseVal">4.29 × 10¹¹</div>
+            <div class="mini-stat-hint" id="olsRmseHint">REMC (√EMC): $655,277</div>
+          </div>
+        </div>
+
+        <div class="chart-container" style="height: 370px;">
+          <canvas id="regressionScatterChart"></canvas>
+        </div>
+
+        <div class="interpretation-box" id="regressionInterpretation"></div>
+      </div>
+
+      <!-- 6. FUNCIÓN DE COSTO INTERACTIVA J(theta0, theta1) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">6. Función de Costo Interactiva J(θ₀, θ₁) y Optimización de Parámetros</h2>
+            <p class="card-subtitle">Modifica θ₀ y θ₁ para observar cómo cambia la recta hθ(x) = θ₀ + θ₁x, el EMC y la parábola de costo J(θ₀, θ₁) = (1 / 2n) Σ (hθ(xᵢ) − yᵢ)²</p>
+          </div>
+        </div>
+
+        <div class="cost-sim-grid">
+          <div class="theta-controls">
+            <div class="theta-row">
+              <div class="theta-header">
+                <label for="theta0Slider">Parámetro θ₀ (Intercepto USD)</label>
+                <span id="theta0Display" style="color:var(--warn);">$202,008</span>
+              </div>
+              <input type="range" id="theta0Slider" />
+              <input type="number" id="theta0Input" step="1000" />
+            </div>
+
+            <div class="theta-row">
+              <div class="theta-header">
+                <label for="theta1Slider">Parámetro θ₁ (Pendiente USD/m²)</label>
+                <span id="theta1Display" style="color:var(--warn);">$22.44</span>
+              </div>
+              <input type="range" id="theta1Slider" step="0.5" />
+              <input type="number" id="theta1Input" step="0.5" />
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="btn btn-primary btn-sm" id="btnSnapOptimal" style="flex:1;">🎯 Minimizar Error (Ir a θ̂₀, θ̂₁ óptimos)</button>
+              <button class="btn btn-sm" id="btnPerturbTheta" title="Probar valores subóptimos">⚡ Probar desviación</button>
+            </div>
+
+            <div class="cost-comparison">
+              <div class="cost-pill">
+                <span>Costo Actual J(θ₀, θ₁)</span>
+                <strong id="currentCostJVal">$2.15 × 10¹¹</strong>
+              </div>
+              <div class="cost-pill">
+                <span>Costo Mínimo J(θ̂₀, θ̂₁)</span>
+                <strong id="minCostJVal" style="color:var(--primary);">$2.15 × 10¹¹</strong>
+              </div>
+              <div class="cost-pill">
+                <span>EMC Actual (2·J)</span>
+                <strong id="currentMseSimVal">$4.29 × 10¹¹</strong>
+              </div>
+              <div class="cost-pill">
+                <span>Exceso sobre Mínimo</span>
+                <strong id="excessErrorPct" style="color:var(--primary);">0.00% (Óptimo)</strong>
+              </div>
+            </div>
+
+            <div style="font-size:12px; color:var(--text-muted);" id="optimalParamsSummary">
+              Mínimo global alcanzado en θ̂₀ = $202,008.49 y θ̂₁ = $22.4416/m².
+            </div>
+          </div>
+
+          <div>
+            <h3 style="font-size:13.5px; font-weight:700; margin-bottom:8px;">Perfil Convexo de la Función de Costo J(θ₁) respecto a la Pendiente</h3>
+            <div class="chart-container" style="height: 310px;">
+              <canvas id="costFunctionChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. VISUALIZACIÓN DE RESIDUOS Y CAPACIDAD PREDICTIVA -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">7. Visualización de Residuos (eᵢ = yᵢ − ŷᵢ) y Capacidad Predictiva</h2>
+            <p class="card-subtitle">Diagnóstico de errores de estimación para verificar homocedasticidad, sesgo y precisión predictiva del modelo</p>
+          </div>
+          <select id="residualModeSelector">
+            <option value="ols">Residuos del Modelo Óptimo (MCO)</option>
+            <option value="interactive">Residuos del Modelo Interactivo (θ₀, θ₁)</option>
+          </select>
+        </div>
+
+        <div class="stat-box-grid">
+          <div class="mini-stat">
+            <div class="mini-stat-label">Media de Residuos (ē)</div>
+            <div class="mini-stat-val" id="resMeanVal">$0.00</div>
+            <div class="mini-stat-hint">Propiedad insesgada en MCO</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Residuo Máximo (+)</div>
+            <div class="mini-stat-val" id="resMaxVal">+$6,869,626</div>
+            <div class="mini-stat-hint">Terreno más subestimado por X</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Residuo Mínimo (−)</div>
+            <div class="mini-stat-val" id="resMinVal">−$1,773,219</div>
+            <div class="mini-stat-hint">Terreno más sobreestimado por X</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Observaciones dentro de ±1 REMC</div>
+            <div class="mini-stat-val" id="resWithinRmse">95.9%</div>
+            <div class="mini-stat-hint">Cobertura empírica del error</div>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div>
+            <h3 style="font-size:13.5px; font-weight:700; margin-bottom:8px;">Gráfico de Residuos vs. Metraje (eᵢ vs. X)</h3>
+            <div class="chart-container" style="height: 290px;">
+              <canvas id="residualsScatterChart"></canvas>
+            </div>
+          </div>
+          <div>
+            <h3 style="font-size:13.5px; font-weight:700; margin-bottom:8px;">Distribución de Frecuencia de los Residuos</h3>
+            <div class="chart-container" style="height: 290px;">
+              <canvas id="residualsHistChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="interpretation-box" id="predictiveInterpretation"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: GRÁFICOS EXPLORATORIOS POR PARROQUIA -->
+    <section id="tabCharts" class="tab-panel">
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title" id="barChartTitle">Comparativa por Parroquia: Promedio Valor por m²</h2>
+          </div>
+          <div class="chart-container">
+            <canvas id="parroquiaChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Impacto de Características e Infraestructura</h2>
+            <select id="featureGroupSelector">
+              <option value="servicios">Servicios Básicos (Sí vs No)</option>
+              <option value="alcantarillado">Alcantarillado (Sí vs No)</option>
+              <option value="topografia">Topografía (Plano vs Irregular)</option>
+              <option value="zona">Zona (Rural vs Urbano)</option>
+            </select>
+          </div>
+          <div class="chart-container">
+            <canvas id="featureChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Relación Metraje (m²) vs. Precio Unitario / Total por Parroquia</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="scatterYSelector">
+              <option value="valor_m2">Eje Y: Valor por m² ($/m²)</option>
+              <option value="valor">Eje Y: Valor Total ($)</option>
+            </select>
+            <select id="scatterScaleSelector">
+              <option value="linear">Escala Lineal</option>
+              <option value="logarithmic">Escala Logarítmica (recomendado)</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-container" style="height: 360px;">
+          <canvas id="scatterChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 4: TABLA DE DATOS -->
+    <section id="tabTable" class="tab-panel">
+      <div class="card">
+        <div class="table-toolbar">
+          <input type="text" id="searchInput" placeholder="Buscar por ID, parroquia, sector, nombre..." style="min-width: 260px;" />
+          <button class="btn btn-primary" id="btnExportExcel">⬇ Exportar selección a Excel (.xlsx)</button>
+        </div>
+        <div class="table-wrapper">
+          <table id="dataTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 5: RESUMEN ESTADÍSTICO POR PARROQUIA -->
+    <section id="tabSummary" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Estadísticas Descriptivas Agrupadas por Parroquia</h2>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Parroquia</th>
+                <th>Terrenos (N°)</th>
+                <th>Promedio $/m²</th>
+                <th>Mediana $/m²</th>
+                <th>Mínimo $/m²</th>
+                <th>Máximo $/m²</th>
+                <th>Metraje Promedio</th>
+                <th>Valor Total Promedio</th>
+              </tr>
+            </thead>
+            <tbody id="summaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const URL_PREFIX = "https://www.plusvalia.com/propiedades/clasificado/";
+const RAW_DATA = [
+  [1,"STEVEN",3485.0,169000.0,"Rural","Si","Si","Plano","Tarqui",48.49,"vecltein-terreno-de-venta-en-tarqui-sector-rosa-de-oro-145190050.html?n_src=Listado&n_pg=1&n_pos=1"],
+  [2,"STEVEN",1333.0,95000.0,"Rural","Si","Si","Irregular","Tarqui",71.27,"vecltein-terreno-en-venta-conjunto-privado.-a-15-minutos-de-146818628.html?n_src=Listado&n_pg=1&n_pos=2"],
+  [3,"STEVEN",4243.0,45000.0,"Rural","No","Si","Irregular","Tarqui",10.61,"vecltein-terreno-de-venta-en-tarqui-sector-santa-rosa-145187571.html?n_src=Listado&n_pg=1&n_pos=3"],
+  [4,"STEVEN",1000.0,63900.0,"Rural","No","Si","Irregular","Tarqui",63.9,"vecltein-lote-a-excelente-precio-a-minutos-de-cuenca.-147543653.html?n_src=Listado&n_pg=1&n_pos=6"],
+  [5,"STEVEN",160.0,13500.0,"Rural","Si","Si","Irregular","Tarqui",84.38,"vecltein-vendo-terreno-de-oportunidad-en-ranco-alegre-en-148488506.html?n_src=Listado&n_pg=1&n_pos=7"],
+  [6,"JHON",1860.0,55000.0,"Rural","Si","Si","Irregular","Tarqui",29.57,"vecltein--terreno-en-venta-gran-oportunidad-de-inversion!-148491609.html?n_src=Listado&n_pg=1&n_pos=6"],
+  [7,"JHON",3000.0,150000.0,"Rural","Si","No","Irregular","Tarqui",50.0,"vecltein-vendo-terreno-en-cuenca-sector-chaullayacu-tarqui-147925705.html?n_src=Listado&n_pg=1&n_pos=7"],
+  [8,"JHON",5454.0,165000.0,"Rural","No","Si","Irregular","Tarqui",30.25,"vecltein-vendo-terreno-en-tarqui-sector-carmen-de-tarqui-147934775.html?n_src=Listado&n_pg=1&n_pos=8"],
+  [9,"JHON",1600.0,192000.0,"Rural","No","Si","Irregular","Tarqui",120.0,"vecltein-terreno-en-venta-conjunto-exclusivo-zhucay-tarqui-146248529.html?n_src=Listado&n_pg=1&n_pos=9"],
+  [10,"JHON",1431.0,78000.0,"Rural","Si","Si","Plano","Tarqui",54.51,"vecltein--tu-oportunidad-de-inversion-en-tarqui!-147677822.html?n_src=Listado&n_pg=1&n_pos=10"],
+  [11,"ALEJANDRO",1000.0,90000.0,"Rural","Si","Si","Plano","Tarqui",90.0,"vecltein-hermoso-terreno-en-venta-sector-zhucay-146258397.html?n_src=Listado&n_pg=1&n_pos=11"],
+  [12,"ALEJANDRO",9500.0,330000.0,"Rural","Si","Si","Plano","Tarqui",34.74,"vecltein-hermoso-terreno-en-venta-sector-tarqui-146249643.html?n_src=Listado&n_pg=1&n_pos=12"],
+  [13,"ALEJANDRO",6428.0,152675.0,"Rural","Si","Si","Plano","Tarqui",23.75,"vecltein-se-vende-terreno-en-zhucay-via-tutupali-148251743.html?n_src=Listado&n_pg=1&n_pos=13"],
+  [14,"ALEJANDRO",2256.0,82000.0,"Rural","Si","Si","Plano","Tarqui",36.35,"vecltein-terreno-Plano-de-2-256-m-sup2--en-venta-tarqui-cuenca-147563107.html?n_src=Listado&n_pg=1&n_pos=14"],
+  [15,"ALEJANDRO",1841.0,82000.0,"Rural","Si","Si","Irregular","Tarqui",44.54,"vecltein-terreno-en-venta-sector-tarqui-146247399.html?n_src=Listado&n_pg=1&n_pos=15"],
+  [16,"YENEDID",10000.0,330000.0,"Rural","Si","Si","Plano","Tarqui",33.0,"vecltein-tarqui-venta-de-01-hectarea-de-terreno-con-casa-144969899.html?n_src=Listado&n_pg=1&n_pos=17"],
+  [17,"YENEDID",9000.0,35000.0,"Rural","Si","Si","Plano","Tarqui",3.89,"vecltein-terreno-Plano-en-venta-en-tarqui-147583664.html?n_src=Listado&n_pg=1&n_pos=19"],
+  [18,"YENEDID",1333.0,105000.0,"Rural","Si","Si","Irregular","Tarqui",78.77,"https://casas.mitula.ec/adform/24301-256-7679-820d24509292-bea6-199352d-186d?page=1&pos=8&t_sec=1&t_pvid=63bd2bba-d412-4068-9781-3ea2d86a71d8&hd=false"],
+  [19,"YENEDID",674.0,119000.0,"Rural","Si","Si","Plano","Tarqui",176.56,"https://www.properati.com.ec/detalle/14032-32-7d65-fcef3af9f134-192931a-852d-7025"],
+  [20,"YENEDID",18000.0,630000.0,"Rural","Si","Si","Plano","Tarqui",35.0,"https://www.properati.com.ec/detalle/14032-32-f60e-9731ea95ab37-19b23ad-876f-7394"],
+  [21,"DANIELA",3226.0,175000.0,"Rural","Si","Si","Plano","Tarqui",54.25,"veclcain-casa-en-venta.-63564314.html?n_src=Listado&n_pg=1&n_pos=42"],
+  [22,"DANIELA",1200.0,78000.0,"Rural","Si","Si","Irregular","Tarqui",65.0,"Terrenos de 1200 m² en Venta en El Sector de Tutupali Tarqui - Cuenca, Azuay - Plusvalía"],
+  [23,"DANIELA",1000.0,75000.0,"Rural","Si","Si","Plano","Tarqui",75.0,"En Venta Excelente Terreno en La Urbanización Sina, Azuay - Plusvalía"],
+  [24,"DANIELA",26000.0,350000.0,"Rural","Si","Si","Plano","Tarqui",13.46,"Propiedad Ganadera en Venta en Nero Yanasacha, Azuay - Plusvalía"],
+  [25,"DANIELA",21000.0,220000.0,"Rural","Si","Si","Plano","Tarqui",10.48,"En Tarqui Terreno Plano en Venta con Frente a La Vía, Azuay - Plusvalía"],
+  [26,"ANGIE",20000.0,250000.0,"Rural","Si","Si","Irregular","Tarqui",12.5,"veclhqin-tutupali-venta-de-02-ha-de-terreno-para-sembrios-o-141911057.html?n_src=Listado&n_pg=1&n_pos=26"],
+  [27,"ANGIE",9000.0,35000.0,"Rural","Si","Si","Plano","Tarqui",3.89,"vecltein-terreno-Plano-en-venta-en-tarqui-147583664.html?n_src=Listado&n_pg=1&n_pos=27"],
+  [28,"ANGIE",82000.0,269000.0,"Rural","Si","Si","Irregular","Tarqui",3.28,"Hermoso Terreno en Tutupali Chico, Cerca del Sector de Tarqui, Azuay - Plusvalía"],
+  [29,"ANGIE",80000.0,800000.0,"Rural","Si","Si","Irregular","Tarqui",10.0,"vecltein-venta-de-terreno-de-8-hectareas-con-bosque-de-pino-en-145054544.html?n_src=Listado&n_pg=1&n_pos=32"],
+  [30,"ANGIE",13333.0,117000.0,"Rural","Si","Si","Plano","Tarqui",8.78,"vecltein--oportunidad-unica-en-tarqui!-terreno-en-urbanizacion-146996274.html?n_src=Listado&n_pg=1&n_pos=36"],
+  [31,"ARACELY",4700.0,168000.0,"Rural","Si","Si","Irregular","Ricaurte",35.74,"https://www.icasas.ec/propiedad/7e02-b30d-7180d836-a3eb219e95d3-1274"],
+  [32,"ARACELY",710.0,135000.0,"Rural","Si","Si","Plano","Ricaurte",190.14,"https://casas.mitula.ec/adform/24301-256-12ee-13889e575bb9-8139-13a720d0-5903?page=1&pos=22&t_sec=1&t_pvid=1e9f4ab5-1e41-44c1-9bc3-88e849586cd8&hd=false"],
+  [33,"ARACELY",357.0,67500.0,"Urbano","Si","Si","Plano","Ricaurte",189.08,"https://www.properati.com.ec/detalle/14032-32-5825-e99fb94bc2c2-76c77d30-838d-120e"],
+  [34,"ARACELY",1400.0,174000.0,"Rural","No","No","Irregular","Ricaurte",124.29,"https://www.icasas.ec/propiedad/7bb3-991d-cc291116-1315f4a8cc81-1f8e"],
+  [35,"ARACELY",1640.0,2620400.0,"Rural","Si","Si","Plano","Ricaurte",1597.8,"https://www.icasas.ec/propiedad/f9fe-a07a-66f9dace-52ee935977b-4fc6"],
+  [36,"Juan Galarza",430.0,185000.0,"Urbano","Si","Si","Plano","Ricaurte",430.23,"https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/terreno-parcela-en-venta-en-ricaurte-azuay-u4115034"],
+  [37,"Juan Galarza",3231.0,115000.0,"Rural","No","No","Irregular","Ricaurte",35.59,"https://www.icasas.ec/propiedad/271079"],
+  [38,"Juan Galarza",253.0,73000.0,"Urbano","Si","Si","Plano","Ricaurte",288.54,"https://www.icasas.ec/propiedad/4a1b-99d9-1990ccd-60fa46071a86-7ffd"],
+  [39,"Juan Galarza",669.0,74000.0,"Rural","No","Si","Plano","Ricaurte",110.61,"https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/terreno-parcela-en-venta-en-ricaurte-azuay-u5927767"],
+  [40,"Juan Galarza",2536.0,135000.0,"Rural","No","No","Plano","Ricaurte",53.23,"https://www.icasas.ec/propiedad/270470"],
+  [41,"Guaillas",406.0,128000.0,"Rural","Si","Si","Plano","San Joaquin",315.27,"vecltein-terreno-de-venta-sector-san-joaquin-406-m-sup2-148313440.html?n_src=Listado&n_pg=1&n_pos=1"],
+  [42,"Guaillas",1000.0,168000.0,"Rural","Si","Si","Irregular","San Joaquin",168.0,"vecltein-hermoso-terreno-en-venta-san-joaquin-146258381.html?n_src=Listado&n_pg=1&n_pos=2"],
+  [43,"Guaillas",1000.0,280000.0,"Rural","Si","Si","Plano","San Joaquin",280.0,"vecltein-terreno-cerca-al-tenis-club-en-venta-esquinero-148508293.html?n_src=Listado&n_pg=1&n_pos=3"],
+  [44,"Guaillas",1306.0,198000.0,"Rural","Si","Si","Irregular","San Joaquin",151.61,"vecltein-vendo-lote-en-cuenca-sector-altos-de-san-joaquin-142879325.html?n_src=Listado&n_pg=1&n_pos=5"],
+  [45,"Guaillas",1740.0,97000.0,"Rural","No","No","Irregular","San Joaquin",55.75,"vecltein-terreno-en-venta.-63574995.html?n_src=Listado&n_pg=1&n_pos=7"],
+  [46,"Pedro Sisalima",765.0,42000.0,"Rural","Si","Si","Plano","San Joaquin",54.9,"veclcain-terreno-grande-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"],
+  [47,"Pedro Sisalima",1592.0,92520.0,"Rural","No","Si","Irregular","San Joaquin",58.12,"veclcain-gran-oferta-de-terreno-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"],
+  [48,"Pedro Sisalima",2400.0,138000.0,"Rural","No","Si","Irregular","San Joaquin",57.5,"veclcain-mega-terreno-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"],
+  [49,"Pedro Sisalima",710.3,42378.0,"Rural","Si","Si","Plano","San Joaquin",59.66,"veclcain-terreno-zona-residencial-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"],
+  [50,"Pedro Sisalima",2100.0,120000.0,"Rural","Si","Si","Irregular","San Joaquin",57.14,"veclcain-terreno-con-servicios-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"],
+  [51,"Joshtyn Dydiher Castelo",1250.0,181250.0,"Rural","Si","Si","Plano","San Joaquin",145.0,"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"],
+  [52,"Joshtyn Dydiher Castelo",1015.0,147175.0,"Rural","Si","Si","Irregular","San Joaquin",145.0,"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"],
+  [53,"Joshtyn Dydiher Castelo",1000.0,145000.0,"Rural","Si","Si","Plano","San Joaquin",145.0,"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"],
+  [54,"Joshtyn Dydiher Castelo",1050.0,152250.0,"Rural","Si","Si","Irregular","San Joaquin",145.0,"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"],
+  [55,"Joshtyn Dydiher Castelo",835.0,121075.0,"Rural","Si","Si","Irregular","San Joaquin",145.0,"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"],
+  [56,"Santiago Galán",1436.0,398500.0,"Rural","Si","Si","Plano","San Joaquin",277.51,"vecltein-hermoso-terreno-de-venta-en-urbanizacion-prado-rio-66758351.html?n_src=Listado&n_pg=1&n_pos=13"],
+  [57,"Santiago Galán",1661.0,260000.0,"Rural","Si","Si","Plano","San Joaquin",156.53,"vecltein-terreno-de-venta-en-zona-residencial-y-comercial-148426233.html?n_src=Listado&n_pg=1&n_pos=12"],
+  [58,"Santiago Galán",980.0,160000.0,"Rural","Si","Si","Irregular","San Joaquin",163.27,"vecltein-terreno-en-venta-san-jose-de-san-joaquin-63165425.html?n_src=Listado&n_pg=1&n_pos=11"],
+  [59,"Santiago Galán",1452.0,320000.0,"Rural","Si","Si","Plano","San Joaquin",220.39,"vecltein-terreno-en-venta-exclusivo-sector:-san-joaquin-145197234.html?n_src=Listado&n_pg=1&n_pos=10"],
+  [60,"Santiago Galán",706.0,285000.0,"Rural","Si","Si","Plano","San Joaquin",403.68,"vecltein-en-san-joaquin-terreno-comercial-con-frente-a-la-145661359.html?n_src=Listado&n_pg=1&n_pos=8"],
+  [61,"Christopher Bernal",602.0,128000.0,"Rural","Si","Si","Irregular","San Joaquin",212.62,"https://www.properati.com.ec/detalle/14032-32-e397-777eb7f01706-19aa1d2-8a9a-702e"],
+  [62,"Christopher Bernal",28000.0,7700000.0,"Rural","Si","Si","Plano","San Joaquin",275.0,"vecltein-terreno-Plano-en-venta-con-frente-a-la-autopista-cerca-58923324.html?n_src=Listado&n_pg=1&n_pos=9&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [63,"Christopher Bernal",28000.0,4100000.0,"Rural","Si","Si","Plano","San Joaquin",146.43,"https://www.properati.com.ec/detalle/14032-32-84f8-98ef40691d71-19ab70d-bd88-736d"],
+  [64,"Christopher Bernal",975.0,175000.0,"Rural","Si","Si","Plano","San Joaquin",179.49,"https://www.properati.com.ec/detalle/14032-32-6ccd-20b24c95fb71-192592f-88d7-7acf"],
+  [65,"Christopher Bernal",2900.0,680000.0,"Rural","Si","Si","Plano","San Joaquin",234.48,"https://www.properati.com.ec/detalle/14032-32-5416-f6d6992f0a34-fdd95193-81ca-3610"],
+  [66,"M.Matailo",1100.0,140000.0,"Rural","Si","Si","Irregular","San Joaquin",127.27,"https://www.facebook.com/share/1EMXZUzSoC/?mibextid=wwXIfr"],
+  [67,"M.Matailo",650.0,169000.0,"Rural","Si","No","Plano","San Joaquin",260.0,"https://www.facebook.com/share/1Bx2uGG2Wz/?mibextid=wwXIfr"],
+  [68,"M.Matailo",2000.0,250000.0,"Rural","No","No","Plano","San Joaquin",125.0,"https://www.facebook.com/share/1FCKX8EHyq/?mibextid=wwXIfr"],
+  [69,"M.Matailo",671.0,148000.0,"Rural","Si","Si","Plano","San Joaquin",220.57,"https://www.facebook.com/share/17mar8izST/?mibextid=wwXIfr"],
+  [70,"M.Matailo",1000.0,180000.0,"Rural","No","No","Plano","San Joaquin",180.0,"https://www.facebook.com/share/1AJ3L9j8aG/?mibextid=wwXIfr"],
+  [71,"Anabel Peralta",9000.0,290000.0,"Rural","Si","Si","Irregular","Ricaurte",32.22,"https://www.icasas.ec/propiedad/85f5-b5c8-1993b21-bc2f2400e660-7330"],
+  [72,"Anabel Peralta",7743.0,1160000.0,"Rural","Si","Si","Plano","Ricaurte",149.81,"https://www.icasas.ec/propiedad/5104-a1a4-1907584-288b53b05e0f-7f5a"],
+  [73,"Anabel Peralta",941.0,175000.0,"Urbano","Si","Si","Plano","Ricaurte",185.97,"https://www.icasas.ec/propiedad/3cd9-9402-190757d-a80a2a4d38c0-726b"],
+  [74,"Anabel Peralta",1600.0,118000.0,"Rural","No","No","Plano","Ricaurte",73.75,"https://www.icasas.ec/propiedad/964d-bcce-1964640-93160e2bb03b-7c3c"],
+  [75,"Anabel Peralta",340.74,140000.0,"Urbano","Si","Si","Plano","Ricaurte",410.87,"https://www.icasas.ec/propiedad/214d-9a36-7d20c679-46bddc52f614-4cd5"],
+  [76,"Kerly Tocto",2200.0,450000.0,"Rural","No","No","Irregular","Ricaurte",204.55,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=1"],
+  [77,"Kerly Tocto",941.0,175000.0,"Rural","Si","Si","Plano","Ricaurte",185.97,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=2"],
+  [78,"Kerly Tocto",1500.0,220000.0,"Rural","No","No","Irregular","Ricaurte",146.67,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=3"],
+  [79,"Kerly Tocto",5724.0,890000.0,"Rural","No","No","Irregular","Ricaurte",155.49,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=4"],
+  [80,"Kerly Tocto",733.0,150000.0,"Rural","Si","Si","Plano","Ricaurte",204.64,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=5"],
+  [81,"Stefany Chere",2774.3,411500.0,"Rural","No","No","Irregular","Ricaurte",148.33,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=6"],
+  [82,"Méndez",2940.0,2940000.0,"Urbano","Si","Si","Plano","El Batan",1000.0,"https://www.properati.com.ec/detalle/14032-32-e22c-73e97a495bd6-19ab6cc-8b19-75f1"],
+  [83,"Méndez",968.0,185000.0,"Urbano","Si","Si","Plano","El Batan",191.12,"https://www.properati.com.ec/detalle/14032-32-ae3-cce3e17d8da-19a8456-a618-70b9"],
+  [84,"Méndez",404.0,225000.0,"Urbano","Si","Si","Irregular","El Batan",556.93,"https://www.properati.com.ec/detalle/14032-32-e60a-8c0cb0e5e29c-19935ba-98a6-739f"],
+  [85,"Méndez",700.0,685000.0,"Urbano","Si","Si","Plano","El Batan",978.57,"https://www.properati.com.ec/detalle/14032-32-a1-62357b9e59a0-19866bb-8057-70bc"],
+  [86,"Méndez",4495.0,900000.0,"Urbano","Si","Si","Plano","El Batan",200.22,"https://www.properati.com.ec/detalle/14032-32-116a-434f4a577c6f-bd95489f-8bcd-36f4"],
+  [87,"Stefany Chere",7743.0,1100000.0,"Rural","Si","Si","Plano","Ricaurte",142.06,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=7"],
+  [88,"Stefany Chere",1601.0,320000.0,"Rural","No","Si","Plano","Ricaurte",199.88,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=8"],
+  [89,"Stefany Chere",2532.0,700000.0,"Rural","No","Si","Plano","Ricaurte",276.46,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=9"],
+  [90,"Stefany Chere",1600.0,225000.0,"Rural","Si","Si","Plano","Ricaurte",140.62,"https://www.icasas.ec/propiedad/704c-8910-197c791-7074bc6f241a-739f"],
+  [91,"Roberth Valarezo",240.0,49000.0,"Rural","Si","Si","Plano","Ricaurte",204.17,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=11"],
+  [92,"Roberth Valarezo",1300.0,390000.0,"Rural","Si","Si","Plano","Ricaurte",300.0,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=12"],
+  [93,"Roberth Valarezo",9500.0,290000.0,"Rural","Si","Si","Plano","Ricaurte",30.53,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=13"],
+  [94,"Roberth Valarezo",2301.0,655000.0,"Rural","Si","Si","Plano","Ricaurte",284.66,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=14"],
+  [95,"Roberth Valarezo",1929.0,90000.0,"Rural","No","No","Irregular","Ricaurte",46.66,"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=15"],
+  [96,"Alisson Cobos",150.0,195000.0,"Urbano","Si","Si","Plano","El Batan",1300.0,"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"],
+  [97,"Alisson Cobos",152.0,143000.0,"Urbano","Si","Si","Plano","El Batan",940.79,"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"],
+  [98,"Alisson Cobos",147.0,135000.0,"Urbano","Si","Si","Plano","El Batan",918.37,"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"],
+  [99,"Alisson Cobos",985.0,1000000.0,"Urbano","Si","No","Plano","El Batan",1015.23,"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"],
+  [100,"Alisson Cobos",396.0,380000.0,"Urbano","Si","Si","Plano","El Batan",959.6,"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"],
+  [101,"Michelle Conce",950.0,238000.0,"Rural","Si","Si","Plano","El Valle",250.53,"https://www.icasas.ec/propiedad/9bd0-b983-1963b5a-403f65a5ad21-71f4"],
+  [102,"Michelle Conce",1980.0,157000.0,"Rural","Si","Si","Irregular","El Valle",79.29,"vecltein-hermoso-terreno-en-venta-Plano-1.980-m-sup2--via-el-58846132.html?n_src=Listado&n_pg=1&n_pos=9"],
+  [103,"Michelle Conce",676.0,67000.0,"Rural","No","No","Irregular","El Valle",99.11,"vecltein-terreno-de-676-m-sup2--en-venta-camino-al-valle-148148234.html?n_src=Listado&n_pg=1&n_pos=10"],
+  [104,"Michelle Conce",496.0,62000.0,"Rural","Si","Si","Irregular","El Valle",125.0,"vecltein-vendo-terreno-en-cuenca-sector-el-valle-st3268-66566216.html?n_src=Listado&n_pg=1&n_pos=8"],
+  [105,"Michelle Conce",2307.54,148000.0,"Rural","Si","Si","Irregular","El Valle",64.14,"vecltein-amplio-terreno-en-chilcapamba-con-servicios-basicos-148512012.html?n_src=Listado&n_pg=1&n_pos=7"],
+  [106,"Michelle Conce",1608.33,67000.0,"Rural","Si","Si","Irregular","El Valle",41.66,"vecltein-terreno-en-venta-1.608-m-sup2--sector-lagunas-del-sol-145154671.html?n_src=Listado&n_pg=1&n_pos=6"],
+  [107,"Giuliana Enriquez",3098.0,240000.0,"Rural","Si","Si","Plano","El Valle",77.47,"vecltein-terreno-en-venta-sector-el-valle-cuenca-147637911.html?n_src=Listado&n_pg=1&n_pos=1"],
+  [108,"Giuliana Enriquez",1553.09,105000.0,"Rural","Si","Si","Irregular","El Valle",67.61,"vecltein-vendo-terreno-en-cuenca-sector-castilla-cruz-el-147931470.html?n_src=Listado&n_pg=1&n_pos=2"],
+  [109,"Giuliana Enriquez",560.0,45000.0,"Rural","Si","Si","Irregular","El Valle",80.36,"vecltein-venta-terreno-el-valle-cuenca.-147990274.html?n_src=Listado&n_pg=1&n_pos=3"],
+  [110,"Giuliana Enriquez",2870.0,220000.0,"Rural","Si","No","Irregular","El Valle",76.66,"vecltein-terreno-con-excelente-vista-en-la-ciudad-de-cuenca-147113876.html?n_src=Listado&n_pg=1&n_pos=4"],
+  [111,"Giuliana Enriquez",625.0,78000.0,"Rural","Si","Si","Plano","El Valle",124.8,"https://www.icasas.ec/propiedad/4b46-9bcf-1994486-1f278074b236-787e"],
+  [112,"Giuliana Enriquez",1047.0,48000.0,"Rural","Si","Si","Irregular","El Valle",45.85,"https://www.icasas.ec/propiedad/7b4e-bf01-19b353b-4d12773c7d15-7bd2"],
+  [113,"Elizabeth Alvarrazin",17946.0,89000.0,"Rural","No","No","Irregular","El Valle",4.96,"https://www.icasas.ec/propiedad/fa6b-9cbd-812426d7-e0f62b1c38e5-4e49"],
+  [114,"Elizabeth Alvarrazin",4300.0,320000.0,"Rural","Si","Si","Irregular","El Valle",74.42,"https://www.icasas.ec/propiedad/271436"],
+  [115,"Elizabeth Alvarrazin",1381.0,53000.0,"Rural","Si","Si","Plano","El Valle",38.38,"https://www.icasas.ec/propiedad/271175"],
+  [116,"Elizabeth Alvarrazin",1700.0,120000.0,"Rural","No","No","Plano","El Valle",70.59,"https://www.icasas.ec/propiedad/57ad-890e-cd6a98c6-9e1f0273c7d6-3cc7"],
+  [117,"Elizabeth Alvarrazin",8800.0,530000.0,"Rural","Si","Si","Plano","El Valle",60.23,"https://www.icasas.ec/propiedad/9f66-ab26-19981d4-cc7a3fe64d58-7a4c"],
+  [118,"Elizabeth Alvarrazin",1370.0,110000.0,"Rural","Si","Si","Plano","El Valle",80.29,"https://www.icasas.ec/propiedad/270387"],
+  [119,"Klever Tacuri",1560.0,120000.0,"Rural","No","No","Irregular","El Valle",76.92,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-amplio-terreno-en-venta-sector-las-lagunas-de-el-valle-t271/5129/"],
+  [120,"Klever Tacuri",1980.0,178200.0,"Rural","Si","Si","Plano","El Valle",90.0,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-bonito-terreno-Plano-1980m2-va%C2%ADa-el-valle-%24178200dlrs/4219/"],
+  [121,"Klever Tacuri",1608.0,67000.0,"Rural","Si","Si","Plano","El Valle",41.67,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-hermoso-terreno-en-venta-1608m2-sector-lagunas-del-sol-el-valle/6955/"],
+  [122,"Klever Tacuri",983.32,79900.0,"Rural","No","No","Irregular","El Valle",81.26,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-terreno-en-venta-poloma-el-valle/7118/"],
+  [123,"Klever Tacuri",520.0,48500.0,"Rural","Si","Si","Irregular","El Valle",93.27,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-vendo-sitio-en-el-valle/252/"],
+  [124,"Klever Tacuri",644.0,79990.0,"Rural","No","Si","Irregular","El Valle",124.21,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-venta-de-lotes-en-chilcapamba-listo-para-construir/5336/"],
+  [125,"Juan David Alvarez",215.0,9900.0,"Rural","Si","Si","Irregular","El Valle",46.05,"https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/terreno-parcela-en-venta-en-valle-azuay-u4119549"],
+  [126,"Juan David Alvarez",6501.21,360000.0,"Rural","Si","Si","Plano","El Valle",55.37,"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-en-venta-amplio-terreno-en-el-sector-el-valle-cuenca/4350/"],
+  [127,"Juan David Alvarez",1320.0,105000.0,"Rural","Si","No","Plano","El Valle",79.55,"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-venta-de-terreno-%E2%80%93-sector-castilla-cruz-el-valle-2/4281/"],
+  [128,"Juan David Alvarez",1685.0,60770.0,"Rural","Si","Si","Irregular","El Valle",36.07,"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-venta-de-terreno-en-el-valle-cuenca-ecuador/2553/"],
+  [129,"Juan David Alvarez",2000.0,175000.0,"Rural","Si","Si","Irregular","El Valle",87.5,"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-terreno-a-credito/1008/"],
+  [130,"Juan David Alvarez",983.23,79900.0,"Rural","No","Si","Irregular","El Valle",81.26,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-terreno-en-venta-poloma-el-valle/7118/"],
+  [131,"Lisbeth Sanchez",1305.0,650000.0,"Urbano","Si","Si","Plano","El Batan",498.08,"https://casas.mitula.ec/adform/24301-256-7134-49754ad1522b-8156-19ad10c-dfd7?page=1&pos=0&t_sec=1&t_pvid=8363192c-319e-447d-be3c-5a75c4df67e5&hd=false"],
+  [132,"Lisbeth Sanchez",985.0,270000.0,"Urbano","No","No","Plano","El Batan",274.11,"https://casas.mitula.ec/adform/24301-256-7134-49754ad1522b-8156-19ad10c-dfd7?page=1&pos=0&t_sec=1&t_pvid=8363192c-319e-447d-be3c-5a75c4df67e5&hd=false"],
+  [133,"Lisbeth Sanchez",318.0,470000.0,"Urbano","Si","Si","Plano","El Batan",1477.99,"https://casas.trovit.com.ec/detail/46dc81a3-0a1d-3322-8ae5-2581facaa0e3?t_pvid=7ed5dd34-431e-46ad-afdc-0d1517182044&page=1&t_sec=1&pos=4&search_terms=bat%C3%A1n&origin=2&type=direct&trovit_type=10&search_terms=bat%C3%A1n"],
+  [134,"Lisbeth Sanchez",210.0,161000.0,"Urbano","No","No","Plano","El Batan",766.67,"https://casas.trovit.com.ec/detail/01951ea4-7c2e-73e7-9e66-1fe80b0d842a?t_pvid=7ed5dd34-431e-46ad-afdc-0d1517182044&page=1&t_sec=1&pos=5&search_terms=bat%C3%A1n&origin=2&type=direct&trovit_type=10&search_terms=bat%C3%A1n"],
+  [135,"Lisbeth Sanchez",294.0,230000.0,"Urbano","Si","Si","Plano","El Batan",782.31,"https://www.facebook.com/groups/gringo.cuenca/posts/2157998864607089/"],
+  [136,"Hurtado",453.0,180000.0,"Urbano","Si","Si","Irregular","San Joaquin",397.35,"Terreno en venta en El Batán | PROPERATI"],
+  [137,"Hurtado",350.0,130000.0,"Urbano","Si","Si","Plano","San Joaquin",371.43,"https://www.properati.com.ec/detalle/14032-32-6ff4-65905dd29f2a-19707a5-b161-7442"],
+  [138,"Hurtado",4495.0,900000.0,"Urbano","Si","Si","Plano","San Joaquin",200.22,"https://www.properati.com.ec/detalle/14032-32-116a-434f4a577c6f-bd95489f-8bcd-36f4"],
+  [139,"Hurtado",570.0,295000.0,"Urbano","Si","Si","Plano","San Joaquin",517.54,"https://www.properati.com.ec/detalle/14032-32-57d9-7ab2379e4ec0-578c045b-b05f-49a4"],
+  [140,"Hurtado",1800.0,52000.0,"Urbano","Si","Si","Plano","San Joaquin",28.89,"https://www.properati.com.ec/detalle/14032-32-9ea4-7bcb3044d46d-fe729d6b-90b4-30ed"],
+  [141,"Buñay",570.0,295000.0,"Urbano","Si","No","Plano","El Batan",517.54,"https://www.icasas.ec/propiedad/583f-b0c5-578c04c1-7ab2379e4f26-4a0a"],
+  [142,"Buñay",432.0,125000.0,"Urbano","Si","Si","Plano","El Batan",289.35,"https://www.icasas.ec/propiedad/8755-b8b1-5b704e83-e295e6b26b98-4c8e"],
+  [143,"Buñay",2468.0,475000.0,"Rural","No","No","Plano","El Batan",192.46,"https://www.properati.com.ec/detalle/14032-32-dd54-2f17271edb85-79b360b3-92d0-3958"],
+  [144,"Buñay",246.0,179000.0,"Urbano","Si","Si","Plano","El Batan",727.64,"veclcain-bonita-villa-en-venta-sector-coliseo-mayor-cuenca-63048762.html?n_src=Listado&n_pg=1&n_pos=10"],
+  [145,"Buñay",283.0,350000.0,"Urbano","Si","Si","Plano","El Batan",1236.75,"veclcain-casa-el-batan-147253188.html?n_src=Listado&n_pg=1&n_pos=15"],
+  [146,"David Cabrera",1600.0,192000.0,"Rural","Si","No","Irregular","Turi",120.0,"https://www.icasas.ec/propiedad/eeed-ad77-190757f-33ea5588d7ee-7511"],
+  [147,"David Cabrera",6920.0,400000.0,"Rural","No","Si","Irregular","Turi",57.8,"https://www.icasas.ec/propiedad/2c8-aa9e-197f5ca-14c526ad14-7605"],
+  [148,"David Cabrera",5600.0,550000.0,"Urbano","No","No","Irregular","Turi",98.21,"https://casas.mitula.ec/adform/24301-256-7260-88423db469b3-bd1a-197d7ad-8197?page=1&pos=1&t_sec=1&t_pvid=d78113e6-1dff-4513-aa8e-94caab3c0e80&hd=false"],
+  [149,"David Cabrera",240.0,20000.0,"Urbano","No","No","Plano","Turi",83.33,"https://casas.mitula.ec/adform/24301-256-49af-10845bfa3a1a-c06d-90ff907a-7c25?page=1&pos=18&t_sec=1&t_pvid=d78113e6-1dff-4513-aa8e-94caab3c0e80&hd=false"],
+  [150,"David Cabrera",246.25,38000.0,"Rural","No","Si","Plano","Turi",154.31,"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-turi-venta-de-terreno-en-turi-cuenca-ecuador/2615/"],
+  [151,"Kenny Bacuilima",375.0,30000.0,"Rural","No","No","Irregular","Turi",80.0,"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-turi-terrenos-de-venta-en-turi/4044/"],
+  [152,"Kenny Bacuilima",1749.0,310000.0,"Rural","No","No","Irregular","Turi",177.24,"https://www.icasas.ec/propiedad/6f50-a287-19a1c53-6f38c0d910c9-7469"],
+  [153,"Kenny Bacuilima",462.0,20000.0,"Urbano","Si","Si","Plano","Turi",43.29,"https://www.icasas.ec/propiedad/7bab-bff3-90ff9000-10845bfa39a0-4935"],
+  [154,"Kenny Bacuilima",1500.0,42000.0,"Rural","Si","Si","Plano","Turi",28.0,"https://casas.mitula.ec/adform/24301-256-7547-b75688abec48-826e-19172b6-8d5a?page=1&pos=2&t_sec=1&t_pvid=b607008f-9d3f-461c-8721-4d688e8286f1&hd=false"],
+  [155,"Kenny Bacuilima",1900.0,35000.0,"Rural","No","No","Irregular","Turi",18.42,"https://casas.mitula.ec/adform/24301-256-7101-e484f4b05b22-9d4d-19172d6-6151?page=1&pos=3&t_sec=1&t_pvid=b607008f-9d3f-461c-8721-4d688e8286f1&hd=false"],
+  [156,"Luis Ortega",766.0,160000.0,"Rural","Si","Si","Plano","Turi",208.88,"venta Terreno Residencial en Turi, Cuenca (BRC21783)- icasas.ec"],
+  [157,"Luis Ortega",224.0,28500.0,"Rural","No","Si","Irregular","Turi",127.23,"https://www.icasas.ec/propiedad/cbc0-83c4-c4559e38-1b4b827d58d7-49c5"],
+  [158,"Luis Ortega",2812.0,450000.0,"Rural","No","Si","Irregular","Turi",160.03,"https://www.icasas.ec/propiedad/270965"],
+  [159,"Luis Ortega",670.0,52000.0,"Rural","No","Si","Irregular","Turi",77.61,"https://www.icasas.ec/propiedad/a942-93fe-19978fa-90ea7325aebc-787d"],
+  [160,"Luis Ortega",240.0,20000.0,"Rural","No","Si","Irregular","Turi",83.33,"https://www.icasas.ec/propiedad/7bab-bff3-90ff9000-10845bfa39a0-4935"],
+  [161,"Christian lema",5000.0,250000.0,"Rural","No","Si","Plano","Turi",50.0,"https://www.icasas.ec/propiedad/142f-bcab-1907580-de6360a38b62-7732"],
+  [162,"Christian lema",769.88,84000.0,"Rural","Si","Si","Plano","Turi",109.11,"https://www.icasas.ec/propiedad/f7c8-8ac8-1991164-53cd148e0c45-7109"],
+  [163,"Christian lema",598.94,164000.0,"Rural","No","No","Plano","Turi",273.82,"https://www.icasas.ec/propiedad/77f9-a664-19a9eb8-bcf78cbf9d8c-77db"],
+  [164,"Christian lema",1800.0,640000.0,"Rural","No","Si","Plano","Turi",355.56,"vecltein-hermoso-terreno-en-venta-la-autopista-146247899.html?n_src=Listado&n_pg=1&n_pos=1"],
+  [165,"Christian lema",293.0,75000.0,"Rural","No","No","Irregular","Turi",255.97,"vecltein-terreno-en-venta-a-poca-distancia-del-mirador-de-turi-147761833.html?n_src=Listado&n_pg=1&n_pos=5"],
+  [166,"Nathaly Torres",213.0,16036.0,"Rural","Si","Si","Irregular","Santa Isabel",75.29,"vecltein-lotes-en-venta-sector-san-juan-santa-isabel-9-14-145777469.html?n_src=Listado&n_pg=1&n_pos=1"],
+  [167,"Nathaly Torres",315.0,20265.0,"Rural","Si","Si","Irregular","Santa Isabel",64.33,"vecltein-lotes-en-venta-sector-san-juan-santa-isabel-6-18-145777305.html?n_src=Listado&n_pg=1&n_pos=2"],
+  [168,"Nathaly Torres",207.0,20265.0,"Rural","Si","Si","Irregular","Santa Isabel",97.9,"vecltein-lotes-en-venta-sector-san-juan-santa-isabel-6-19-145777368.html?n_src=Listado&n_pg=1&n_pos=3"],
+  [169,"Nathaly Torres",1230.4,25000.0,"Rural","No","No","Irregular","Santa Isabel",20.32,"vecltein-terreno-en-venta-sector-paz-de-portovelo-yunguilla-146455477.html?n_src=Listado&n_pg=1&n_pos=4"],
+  [170,"Nathaly Torres",336.0,25200.0,"Rural","Si","Si","Irregular","Santa Isabel",75.0,"vecltein-lote-en-venta-santa-isabel-azuay-centro-5-1-3-145780382.html?n_src=Listado&n_pg=1&n_pos=5"],
+  [171,"Nahomy Parra",345.0,25939.0,"Rural","Si","Si","Plano","Santa Isabel",75.19,"vecltein-lote-en-venta-santa-isabel-azuay-centro-145777503.html?n_src=Listado&n_pg=1&n_pos=6"],
+  [172,"Nahomy Parra",345.0,26483.0,"Rural","Si","Si","Plano","Santa Isabel",76.76,"vecltein-lote-en-venta-santa-isabel-azuay-centro-145780312.html?n_src=Listado&n_pg=1&n_pos=7"],
+  [173,"Nahomy Parra",361.0,27097.0,"Rural","Si","Si","Plano","Santa Isabel",75.06,"vecltein-lote-en-venta-santa-isabel-azuay-centro-5-1-1-145780223.html?n_src=Listado&n_pg=1&n_pos=8"],
+  [174,"Nahomy Parra",454.0,34056.0,"Rural","Si","Si","Plano","Santa Isabel",75.01,"vecltein-lotes-en-venta-sector-san-juan-santa-isabel-8-1-145739259.html?n_src=Listado&n_pg=1&n_pos=9"],
+  [175,"Nahomy Parra",958.0,45000.0,"Rural","No","Si","Plano","Santa Isabel",46.97,"vecltein-lote-en-yunguilla-a-pocos-m-de-la-via-147945498.html?n_src=Listado&n_pg=1&n_pos=10"],
+  [176,"David Lozano",1247.0,47000.0,"Rural","Si","Si","Irregular","Santa Isabel",37.69,"vecltein-terreno-en-venta-sector-san-antonio-yunguilla-147434506.html?n_src=Listado&n_pg=1&n_pos=11"],
+  [177,"David Lozano",1060.0,47697.0,"Rural","No","Si","Plano","Santa Isabel",45.0,"vecltein-lotes-de-terreno-en-venta-en-catavina-148267647.html?n_src=Listado&n_pg=1&n_pos=12"],
+  [178,"David Lozano",2758.0,48000.0,"Rural","No","Si","Irregular","Santa Isabel",17.4,"vecltein-en-venta-terreno-de-2758-en-yunguilla-san-nicolas-147541669.html?n_src=Listado&n_pg=1&n_pos=13"],
+  [179,"David Lozano",4200.0,48500.0,"Rural","No","Si","Irregular","Santa Isabel",11.55,"vecltein-amplio-terreno-de-venta-sector-rircay-yunguilla-t467-147655569.html?n_src=Listado&n_pg=1&n_pos=14"],
+  [180,"David Lozano",3517.0,59789.0,"Rural","No","Si","Irregular","Santa Isabel",17.0,"http://plusvalia.com/propiedades/clasificado/vecltein-hermosos-lotes-en-venta-en-yungilla-146258351.html?n_src=Listado&n_pg=1&n_pos=15"],
+  [181,"MIguel Tapia",4005.0,56070.0,"Rural","Si","Si","Plano","Santa Isabel",14.0,"vecltein-espectaculares-terrenos-en-venta.-en-la-mejor-zona-63843968.html?n_src=Listado&n_pg=1&n_pos=16"],
+  [182,"MIguel Tapia",1956.0,58960.0,"Rural","No","Si","Irregular","Santa Isabel",30.14,"vecltein-vendo-3-lotes-de-terreno-en-yunguilla-sector-los-147927057.html?n_src=Listado&n_pg=1&n_pos=17"],
+  [183,"Miguel Tapia",2500.0,75000.0,"Rural","Si","Si","Irregular","Santa Isabel",30.0,"vecltein-terreno-Plano-de-venta-sector-yunguilla-t409-147791738.html?n_src=Listado&n_pg=1&n_pos=18"],
+  [184,"Miguel Tapia",2522.0,75664.0,"Rural","Si","Si","Plano","Santa Isabel",30.0,"vecltein-lotes-de-venta-en-yunguilla-azuay-sector-parque-143422301.html?n_src=Listado&n_pg=1&n_pos=19"],
+  [185,"Miguel Tapia",1766.0,76000.0,"Rural","No","Si","Plano","Santa Isabel",43.04,"vecltein-se-vende-lote-en-yunguilla-sector-san-antonio-147434789.html?n_src=Listado&n_pg=1&n_pos=20"],
+  [186,"Carlos I",1597.0,130000.0,"Rural","No","Si","Plano","Santa Isabel",81.4,"vecltein-terreno-en-venta-con-casa-de-eventos-yunguilla-147633238.html?n_src=Listado&n_pg=1&n_pos=24&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [187,"Carlos I",1969.0,118146.0,"Rural","No","No","Plano","Santa Isabel",60.0,"vecltein-lotes-en-venta-con-todas-las-obras-en-yunguilla-143826861.html?n_src=Listado&n_pg=1&n_pos=23&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [188,"Carlos I",9691.0,115000.0,"Rural","No","No","Irregular","Santa Isabel",11.87,"vecltein-terreno-en-venta-sector-lentag-yunguilla-146981103.html?n_src=Listado&n_pg=1&n_pos=22&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [189,"Carlos I",5000.0,90000.0,"Rural","No","No","Plano","Santa Isabel",18.0,"vecltein-vendo-terreno-en-yunguilla-a-$18-el-m-sup2-146994925.html?n_src=Listado&n_pg=1&n_pos=21&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [190,"Carlos I",3009.0,144990.0,"Rural","No","Si","Plano","Santa Isabel",48.19,"vecltein-se-vende-lote-en-yunguilla-sector-san-antonio-147434789.html?n_src=Listado&n_pg=1&n_pos=20&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [191,"MajoQ",4200.0,48500.0,"Rural","Si","Si","Irregular","Santa Isabel",11.55,"vecltein-amplio-terreno-de-venta-sector-rircay-yunguilla-t467-147655569.html?n_src=Listado&n_pg=1&n_pos=32&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [192,"MajoQ",6660.0,150000.0,"Rural","No","No","Irregular","Santa Isabel",22.52,"vecltein--terreno-en-venta-en-yunguilla!-zona-de-alta-plusvalia-146919442.html?n_src=Listado&n_pg=1&n_pos=31&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [193,"MajoQ",5000.0,90000.0,"Rural","No","No","Plano","Santa Isabel",18.0,"vecltein-vendo-terreno-en-yunguilla-a-$18-el-m-sup2-146994925.html?n_src=Listado&n_pg=1&n_pos=30&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [194,"MajoQ",1956.0,58860.0,"Rural","No","No","Plano","Santa Isabel",30.09,"vecltein-vendo-3-lotes-de-terreno-en-yunguilla-sector-los-147927057.html?n_src=Listado&n_pg=1&n_pos=29&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"],
+  [195,"MajoQ",5000.0,250000.0,"Rural","No","Si","Plano","Santa Isabel",50.0,"vecltein-terreno-exclusivo-en-venta-5.000-m-sup2--lotizable-la-147931364.html?n_src=Listado&n_pg=1&n_pos=28&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"]
+];
+
+// Coordenadas geográficas de referencia por parroquia y subsectores de Cuenca y Azuay
+const PARROQUIA_COORDS = {
+  "El Batan":     { lat: -2.9006, lng: -79.0205, radius: 0.0065, canton: "Cuenca" },
+  "San Joaquin":  { lat: -2.8935, lng: -79.0510, radius: 0.0140, canton: "Cuenca" },
+  "Ricaurte":     { lat: -2.8585, lng: -78.9630, radius: 0.0150, canton: "Cuenca" },
+  "Turi":         { lat: -2.9285, lng: -79.0055, radius: 0.0110, canton: "Cuenca" },
+  "El Valle":     { lat: -2.9430, lng: -78.9670, radius: 0.0160, canton: "Cuenca" },
+  "Tarqui":       { lat: -3.0145, lng: -79.0410, radius: 0.0220, canton: "Cuenca" },
+  "Santa Isabel": { lat: -3.2680, lng: -79.3100, radius: 0.0260, canton: "Santa Isabel (Azuay)" }
+};
+
+const SUBSECTOR_COORDS = [
+  { key: "zhucay", lat: -3.0010, lng: -79.0320, name: "Zhucay (Tarqui)" },
+  { key: "tutupali", lat: -3.0250, lng: -79.0520, name: "Tutupali (Tarqui)" },
+  { key: "chaullayacu", lat: -2.9950, lng: -79.0480, name: "Chaullayacu (Tarqui)" },
+  { key: "rosa-de-oro", lat: -3.0120, lng: -79.0380, name: "Rosa de Oro (Tarqui)" },
+  { key: "santa-rosa", lat: -3.0180, lng: -79.0420, name: "Santa Rosa (Tarqui)" },
+  { key: "carmen-de-tarqui", lat: -3.0320, lng: -79.0350, name: "Carmen de Tarqui" },
+  { key: "coliseo-mayor", lat: -2.9025, lng: -79.0185, name: "Coliseo Mayor (El Batán)" },
+  { key: "altos-de-san-joaquin", lat: -2.8880, lng: -79.0580, name: "Altos de San Joaquín" },
+  { key: "san-jose-de-san-joaquin", lat: -2.8960, lng: -79.0460, name: "San José de San Joaquín" },
+  { key: "prado-rio", lat: -2.9010, lng: -79.0420, name: "Prado Río (San Joaquín)" },
+  { key: "tenis-club", lat: -2.9030, lng: -79.0390, name: "Sector Tenis Club (San Joaquín)" },
+  { key: "chilcapamba", lat: -2.9360, lng: -78.9750, name: "Chilcapamba (El Valle)" },
+  { key: "lagunas-del-sol", lat: -2.9480, lng: -78.9620, name: "Lagunas del Sol (El Valle)" },
+  { key: "castilla-cruz", lat: -2.9520, lng: -78.9740, name: "Castilla Cruz (El Valle)" },
+  { key: "poloma", lat: -2.9410, lng: -78.9690, name: "Poloma (El Valle)" },
+  { key: "mirador-de-turi", lat: -2.9245, lng: -79.0040, name: "Mirador de Turi" },
+  { key: "lentag", lat: -3.2280, lng: -79.2650, name: "Lentag (Yunguilla)" },
+  { key: "rircay", lat: -3.2550, lng: -79.2950, name: "Rircay (Yunguilla)" },
+  { key: "san-juan", lat: -3.2710, lng: -79.3120, name: "San Juan (Santa Isabel)" },
+  { key: "san-antonio", lat: -3.2620, lng: -79.3020, name: "San Antonio (Yunguilla)" },
+  { key: "catavina", lat: -3.2820, lng: -79.3220, name: "Cataviña (Santa Isabel)" },
+  { key: "paz-de-portovelo", lat: -3.2500, lng: -79.2900, name: "Paz de Portovelo (Yunguilla)" },
+  { key: "yunguilla", lat: -3.2480, lng: -79.2880, name: "Valle de Yunguilla" }
+];
+
+const CANTON_CUENCA_POLYGON = [
+  [-2.742, -79.035], [-2.748, -78.940], [-2.785, -78.885], [-2.855, -78.865],
+  [-2.935, -78.875], [-3.015, -78.915], [-3.095, -78.965], [-3.145, -79.045],
+  [-3.115, -79.155], [-3.045, -79.265], [-2.965, -79.355], [-2.875, -79.375],
+  [-2.795, -79.315], [-2.755, -79.195], [-2.742, -79.035]
+];
+
+function geocodeRecord(parroquia, urlStr, indexInGroup, customLat, customLng) {
+  if (!isNaN(customLat) && !isNaN(customLng) && customLat !== 0 && customLng !== 0) {
+    return { lat: customLat, lng: customLng, sector: parroquia + " (GPS)" };
+  }
+  const lowerUrl = (urlStr || "").toLowerCase();
+  const sub = SUBSECTOR_COORDS.find(s => lowerUrl.includes(s.key));
+  const base = sub || PARROQUIA_COORDS[parroquia] || { lat: -2.9001, lng: -79.0059, radius: 0.015 };
+  const spread = sub ? 0.0038 : (base.radius || 0.012);
+
+  const goldenAngle = 2.39996323;
+  const r = spread * Math.sqrt((indexInGroup + 0.5) / 36);
+  const theta = indexInGroup * goldenAngle;
+  return {
+    lat: Number((base.lat + r * Math.cos(theta)).toFixed(6)),
+    lng: Number((base.lng + r * Math.sin(theta) * 1.12).toFixed(6)),
+    sector: sub ? sub.name : parroquia
+  };
+}
+
+function buildRecordsFromRaw(rawList) {
+  const groupCounters = {};
+  return rawList.map(r => {
+    const p = r[8];
+    const idx = groupCounters[p] || 0;
+    groupCounters[p] = idx + 1;
+    const rawUrl = r[10] || "";
+    const fullUrl = rawUrl.startsWith("http") ? rawUrl : (rawUrl.startsWith("vecl") ? URL_PREFIX + rawUrl : rawUrl);
+    const geo = geocodeRecord(p, fullUrl, idx);
+    return {
+      id: r[0],
+      nombre: r[1],
+      metraje: r[2],
+      valor: r[3],
+      zona: r[4],
+      alcantarillado: r[5],
+      servicios: r[6],
+      topografia: r[7],
+      parroquia: p,
+      valor_m2: r[9],
+      url: fullUrl,
+      lat: geo.lat,
+      lng: geo.lng,
+      sector: geo.sector
+    };
+  });
+}
+
+let allRecords = buildRecordsFromRaw(RAW_DATA);
+let workbookRef = null;
+let currentFiltered = [];
+let sortCol = "id";
+let sortAsc = true;
+
+const COLUMNS_CONFIG = [
+  { key: "id", label: "ID", visible: true },
+  { key: "parroquia", label: "Parroquia", visible: true },
+  { key: "sector", label: "Sector Detectado", visible: true },
+  { key: "valor_m2", label: "Valor por m²", visible: true },
+  { key: "valor", label: "Valor Total ($)", visible: true },
+  { key: "metraje", label: "Metraje (m²)", visible: true },
+  { key: "zona", label: "Rural - Urbano", visible: true },
+  { key: "servicios", label: "Servicios Básicos", visible: true },
+  { key: "alcantarillado", label: "Alcantarillado", visible: true },
+  { key: "topografia", label: "Plano - Irregular", visible: true },
+  { key: "nombre", label: "Nombre", visible: false },
+  { key: "url", label: "Enlace", visible: true }
+];
+
+const state = {
+  parroquias: new Set(),
+  minM2: 0,
+  maxM2: 2000,
+  minArea: 0,
+  maxArea: 100000,
+  minPrice: 0,
+  maxPrice: 10000000,
+  zona: "ALL",
+  servicios: "ALL",
+  alcantarillado: "ALL",
+  topografia: "ALL",
+  search: ""
+};
+
+// Estado del modelo estadístico y función de costo interactiva
+let modelStats = {
+  n: 0,
+  meanX: 0, meanY: 0,
+  minX: 0, maxX: 0, rangeX: 0, varX: 0, stdX: 0, cvX: 0,
+  minY: 0, maxY: 0, rangeY: 0, varY: 0, stdY: 0, cvY: 0,
+  covXY: 0, pearsonR: 0, r2: 0,
+  optTheta0: 0, optTheta1: 0,
+  optMSE: 0, optRMSE: 0, optCostJ: 0,
+  simTheta0: 0, simTheta1: 0
+};
+
+// Instancias de gráficos Chart.js
+let parroquiaChart = null;
+let featureChart = null;
+let scatterChart = null;
+let dispersionCvChart = null;
+let dispersionHistChart = null;
+let regressionScatterChart = null;
+let costFunctionChart = null;
+let residualsScatterChart = null;
+let residualsHistChart = null;
+
+// Variables del mapa Leaflet
+let cuencaMap = null;
+let baseTilesLayer = null;
+let cantonBoundaryLayer = null;
+let markersLayer = null;
+
+const PALETTE = ["#0f766e", "#0369a1", "#d97706", "#7c3aed", "#be123c", "#15803d", "#4f46e5", "#0e7490"];
+const PARROQUIA_COLORS = {
+  "El Batan": "#be123c",
+  "San Joaquin": "#0369a1",
+  "Ricaurte": "#7c3aed",
+  "Turi": "#d97706",
+  "El Valle": "#15803d",
+  "Tarqui": "#0f766e",
+  "Santa Isabel": "#4f46e5"
+};
+
+const fmtMoney = n => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtInt = n => Math.round(Number(n || 0)).toLocaleString("en-US");
+const fmtDec = (n, d = 2) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+function fmtSci(n) {
+  const abs = Math.abs(n);
+  if (abs === 0) return "0.00";
+  if (abs >= 1e7) return n.toExponential(2);
+  return fmtDec(n, 2);
+}
+
+const mean = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+// ==========================================
+// 1. MAPA INTERACTIVO CANTÓN CUENCA
+// ==========================================
+function initMap() {
+  cuencaMap = L.map("cuencaMap", {
+    center: [-2.935, -79.015],
+    zoom: 12,
+    zoomControl: true
+  });
+
+  setMapBaseLayer("osm");
+
+  cantonBoundaryLayer = L.polygon(CANTON_CUENCA_POLYGON, {
+    color: "#0f766e",
+    weight: 2.5,
+    dashArray: "6, 6",
+    fillColor: "#0f766e",
+    fillOpacity: 0.05
+  }).addTo(cuencaMap);
+
+  cantonBoundaryLayer.bindTooltip("Límite Territorial Referencial · Cantón Cuenca", { sticky: true });
+  markersLayer = L.layerGroup().addTo(cuencaMap);
+}
+
+function setMapBaseLayer(type) {
+  if (!cuencaMap) return;
+  if (baseTilesLayer) cuencaMap.removeLayer(baseTilesLayer);
+
+  const providers = {
+    osm: {
+      url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attr: "&copy; OpenStreetMap contributors · Cantón Cuenca, Ecuador"
+    },
+    light: {
+      url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      attr: "&copy; OpenStreetMap &copy; CARTO"
+    },
+    satellite: {
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      attr: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"
+    }
+  };
+
+  const cfg = providers[type] || providers.osm;
+  baseTilesLayer = L.tileLayer(cfg.url, { maxZoom: 19, attribution: cfg.attr }).addTo(cuencaMap);
+}
+
+function getColorByPriceM2(val) {
+  if (val < 50) return "#16a34a";
+  if (val < 120) return "#0284c7";
+  if (val < 300) return "#d97706";
+  return "#dc2626";
+}
+
+function getMarkerColor(d, colorBy) {
+  if (colorBy === "valor_m2") return getColorByPriceM2(d.valor_m2);
+  if (colorBy === "zona") return d.zona === "Urbano" ? "#0284c7" : "#d97706";
+  return PARROQUIA_COLORS[d.parroquia] || "#0f766e";
+}
+
+function getMarkerRadius(d, sizeBy) {
+  if (sizeBy === "metraje") return Math.max(5, Math.min(20, 4 + Math.sqrt(d.metraje) / 14));
+  if (sizeBy === "valor") return Math.max(5, Math.min(20, 4 + Math.sqrt(d.valor) / 130));
+  return 7;
+}
+
+function updateMapLegend(viewMode, colorBy) {
+  const legend = document.getElementById("mapLegend");
+  if (viewMode === "clusters") {
+    legend.innerHTML = `
+      <h4>Resumen Zonal</h4>
+      <div class="legend-row"><span class="legend-dot" style="background:#0f766e;"></span><span>Burbujas por Parroquia</span></div>
+      <div style="color:#64748b; font-size:11px; margin-top:4px;">Muestra cantidad de lotes y promedio $/m² en cada parroquia.</div>
+    `;
+    return;
+  }
+
+  if (colorBy === "valor_m2") {
+    legend.innerHTML = `
+      <h4>Valor por m² (USD)</h4>
+      <div class="legend-row"><span class="legend-dot" style="background:#16a34a;"></span><span>Menos de $50 / m²</span></div>
+      <div class="legend-row"><span class="legend-dot" style="background:#0284c7;"></span><span>$50 – $119 / m²</span></div>
+      <div class="legend-row"><span class="legend-dot" style="background:#d97706;"></span><span>$120 – $299 / m²</span></div>
+      <div class="legend-row"><span class="legend-dot" style="background:#dc2626;"></span><span>$300 o más / m²</span></div>
+    `;
+  } else if (colorBy === "zona") {
+    legend.innerHTML = `
+      <h4>Clasificación Zona</h4>
+      <div class="legend-row"><span class="legend-dot" style="background:#0284c7;"></span><span>Urbano</span></div>
+      <div class="legend-row"><span class="legend-dot" style="background:#d97706;"></span><span>Rural</span></div>
+    `;
+  } else {
+    const activeParroquias = [...new Set(currentFiltered.map(d => d.parroquia))].sort();
+    legend.innerHTML = `<h4>Parroquias (${activeParroquias.length})</h4>` + activeParroquias.map(p => `
+      <div class="legend-row">
+        <span class="legend-dot" style="background:${PARROQUIA_COLORS[p] || "#0f766e"};"></span>
+        <span>${p}</span>
+      </div>
+    `).join("");
+  }
+}
+
+function updateMap() {
+  if (!cuencaMap || !markersLayer) return;
+  markersLayer.clearLayers();
+
+  const viewMode = document.getElementById("mapViewMode").value;
+  const colorBy = document.getElementById("mapColorBy").value;
+  const sizeBy = document.getElementById("mapSizeBy").value;
+
+  updateMapLegend(viewMode, colorBy);
+
+  const cuencaCount = currentFiltered.filter(d => d.parroquia !== "Santa Isabel").length;
+  const siCount = currentFiltered.filter(d => d.parroquia === "Santa Isabel").length;
+  document.getElementById("mapGeoInfo").textContent =
+    `Proyectando ${cuencaCount} terrenos en Cantón Cuenca y ${siCount} en Santa Isabel / Yunguilla`;
+
+  if (viewMode === "clusters") {
+    const parroquias = [...new Set(currentFiltered.map(d => d.parroquia))];
+    parroquias.forEach(p => {
+      const sub = currentFiltered.filter(d => d.parroquia === p);
+      const center = PARROQUIA_COORDS[p] || { lat: mean(sub.map(x => x.lat)), lng: mean(sub.map(x => x.lng)) };
+      const avgM2 = mean(sub.map(x => x.valor_m2));
+      const medM2 = median(sub.map(x => x.valor_m2));
+      const avgArea = mean(sub.map(x => x.metraje));
+
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="zonal-pin" style="background:${PARROQUIA_COLORS[p] || "#0f766e"};">${p}: ${sub.length} lotes · ${fmtMoney(avgM2)}/m²</div>`,
+        iconSize: [190, 28],
+        iconAnchor: [95, 14]
+      });
+
+      const marker = L.marker([center.lat, center.lng], { icon });
+      marker.bindPopup(`
+        <div class="popup-title">${p} (${sub.length} terrenos)</div>
+        <div class="popup-grid">
+          <span class="popup-label">Promedio $/m²:</span><span><strong>${fmtMoney(avgM2)}</strong></span>
+          <span class="popup-label">Mediana $/m²:</span><span>${fmtMoney(medM2)}</span>
+          <span class="popup-label">Metraje prom.:</span><span>${fmtInt(avgArea)} m²</span>
+          <span class="popup-label">Valor prom.:</span><span>$${fmtInt(mean(sub.map(x => x.valor)))}</span>
+        </div>
+      `);
+      markersLayer.addLayer(marker);
+    });
+    return;
+  }
+
+  currentFiltered.forEach(d => {
+    const color = getMarkerColor(d, colorBy);
+    const radius = getMarkerRadius(d, sizeBy);
+
+    const circle = L.circleMarker([d.lat, d.lng], {
+      radius: radius,
+      fillColor: color,
+      color: "#ffffff",
+      weight: 1.4,
+      opacity: 1,
+      fillOpacity: 0.86
+    });
+
+    const linkHtml = d.url && d.url.startsWith("http")
+      ? `<div style="margin-top:7px;"><a class="link-btn" href="${d.url}" target="_blank" rel="noopener">Abrir publicación original ↗</a></div>`
+      : "";
+
+    circle.bindPopup(`
+      <div class="popup-title">Terreno #${d.id} · ${d.parroquia}</div>
+      <div class="popup-grid">
+        <span class="popup-label">Sector:</span><span>${d.sector}</span>
+        <span class="popup-label">Valor / m²:</span><span><strong>${fmtMoney(d.valor_m2)}</strong></span>
+        <span class="popup-label">Valor Total:</span><span>$${fmtInt(d.valor)}</span>
+        <span class="popup-label">Metraje:</span><span>${Number(d.metraje).toLocaleString("en-US")} m²</span>
+        <span class="popup-label">Zona:</span><span>${d.zona} · ${d.topografia}</span>
+        <span class="popup-label">Servicios:</span><span>Básicos: ${d.servicios} | Alc.: ${d.alcantarillado}</span>
+      </div>
+      ${linkHtml}
+    `);
+
+    circle.bindTooltip(`#${d.id} · ${d.parroquia} (${fmtMoney(d.valor_m2)}/m²)`, { direction: "top" });
+    markersLayer.addLayer(circle);
+  });
+}
+
+// ==========================================
+// 2. CÁLCULOS ESTADÍSTICOS, DISPERSIÓN Y REGRESIÓN
+// ==========================================
+function computeStatisticalModel() {
+  const n = currentFiltered.length;
+  document.getElementById("statSampleN").textContent = n;
+
+  if (n < 2) {
+    Object.assign(modelStats, {
+      n, meanX: 0, meanY: 0, minX: 0, maxX: 0, rangeX: 0, varX: 0, stdX: 0, cvX: 0,
+      minY: 0, maxY: 0, rangeY: 0, varY: 0, stdY: 0, cvY: 0,
+      covXY: 0, pearsonR: 0, r2: 0, optTheta0: 0, optTheta1: 0,
+      optMSE: 0, optRMSE: 0, optCostJ: 0, simTheta0: 0, simTheta1: 0
+    });
+    renderStatisticalModule();
+    return;
+  }
+
+  const xs = currentFiltered.map(d => d.metraje);
+  const ys = currentFiltered.map(d => d.valor);
+
+  const meanX = mean(xs);
+  const meanY = mean(ys);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const rangeX = maxX - minX;
+  const rangeY = maxY - minY;
+
+  let ssX = 0, ssY = 0, ssXY = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - meanX;
+    const dy = ys[i] - meanY;
+    ssX += dx * dx;
+    ssY += dy * dy;
+    ssXY += dx * dy;
+  }
+
+  const varX = ssX / (n - 1);
+  const varY = ssY / (n - 1);
+  const stdX = Math.sqrt(varX);
+  const stdY = Math.sqrt(varY);
+  const cvX = meanX !== 0 ? (stdX / Math.abs(meanX)) * 100 : 0;
+  const cvY = meanY !== 0 ? (stdY / Math.abs(meanY)) * 100 : 0;
+
+  const covXY = ssXY / (n - 1);
+  const denom = Math.sqrt(ssX * ssY);
+  const pearsonR = denom > 0 ? ssXY / denom : 0;
+  const r2 = pearsonR * pearsonR;
+
+  const optTheta1 = ssX > 0 ? ssXY / ssX : 0;
+  const optTheta0 = meanY - optTheta1 * meanX;
+
+  let sumSqErr = 0;
+  for (let i = 0; i < n; i++) {
+    const yHat = optTheta0 + optTheta1 * xs[i];
+    const err = ys[i] - yHat;
+    sumSqErr += err * err;
+  }
+
+  const optMSE = sumSqErr / n;
+  const optRMSE = Math.sqrt(optMSE);
+  const optCostJ = optMSE / 2;
+
+  Object.assign(modelStats, {
+    n, meanX, meanY, minX, maxX, rangeX, varX, stdX, cvX,
+    minY, maxY, rangeY, varY, stdY, cvY,
+    covXY, pearsonR, r2, optTheta0, optTheta1,
+    optMSE, optRMSE, optCostJ,
+    simTheta0: optTheta0,
+    simTheta1: optTheta1
+  });
+
+  syncCostSlidersToOptimum();
+  renderStatisticalModule();
+}
+
+function syncCostSlidersToOptimum() {
+  const { optTheta0, optTheta1, meanY } = modelStats;
+  const span0 = Math.max(Math.abs(optTheta0) * 1.5, Math.abs(meanY) * 1.2, 50000);
+  const min0 = Math.floor(optTheta0 - span0);
+  const max0 = Math.ceil(optTheta0 + span0);
+
+  const span1 = Math.max(Math.abs(optTheta1) * 2.5, 60);
+  const min1 = Number((optTheta1 - span1).toFixed(2));
+  const max1 = Number((optTheta1 + span1).toFixed(2));
+
+  const s0 = document.getElementById("theta0Slider");
+  const i0 = document.getElementById("theta0Input");
+  s0.min = min0; s0.max = max0; s0.step = Math.max(100, Math.round(span0 / 200));
+  s0.value = optTheta0;
+  i0.value = optTheta0.toFixed(2);
+
+  const s1 = document.getElementById("theta1Slider");
+  const i1 = document.getElementById("theta1Input");
+  s1.min = min1; s1.max = max1; s1.step = Number((span1 / 150).toFixed(2)) || 0.5;
+  s1.value = optTheta1;
+  i1.value = optTheta1.toFixed(4);
+}
+
+function evaluateCost(theta0, theta1) {
+  const n = currentFiltered.length;
+  if (!n) return { mse: 0, costJ: 0 };
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    const pred = theta0 + theta1 * currentFiltered[i].metraje;
+    const diff = pred - currentFiltered[i].valor;
+    sq += diff * diff;
+  }
+  const mse = sq / n;
+  return { mse, costJ: mse / 2 };
+}
+
+function renderStatisticalModule() {
+  const st = modelStats;
+
+  // KPIs superiores de correlación
+  document.getElementById("kpiPearson").textContent = st.pearsonR.toFixed(4);
+  document.getElementById("kpiR2Sub").textContent = `R² = ${(st.r2 * 100).toFixed(2)}% explicado`;
+
+  if (st.n < 2) {
+    document.getElementById("dispersionTableBody").innerHTML =
+      `<tr><td colspan="8">Se requieren al menos 2 terrenos filtrados para calcular medidas de dispersión y regresión.</td></tr>`;
+    return;
+  }
+
+  // Tabla de Medidas de Dispersión
+  document.getElementById("dispersionTableBody").innerHTML = `
+    <tr>
+      <td><strong>X: Metraje (m²)</strong></td>
+      <td>${fmtDec(st.minX, 2)} m²</td>
+      <td>${fmtDec(st.maxX, 2)} m²</td>
+      <td>${fmtDec(st.meanX, 2)} m²</td>
+      <td><strong>${fmtDec(st.rangeX, 2)} m²</strong></td>
+      <td>${fmtSci(st.varX)} m⁴</td>
+      <td><strong>${fmtDec(st.stdX, 2)} m²</strong></td>
+      <td><span class="badge ${st.cvX > 50 ? "badge-no" : "badge-si"}">${fmtDec(st.cvX, 2)}%</span></td>
+    </tr>
+    <tr>
+      <td><strong>Y: Valor Económico (USD)</strong></td>
+      <td>${fmtMoney(st.minY)}</td>
+      <td>${fmtMoney(st.maxY)}</td>
+      <td>${fmtMoney(st.meanY)}</td>
+      <td><strong>${fmtMoney(st.rangeY)}</strong></td>
+      <td>${fmtSci(st.varY)} USD²</td>
+      <td><strong>${fmtMoney(st.stdY)}</strong></td>
+      <td><span class="badge ${st.cvY > 50 ? "badge-no" : "badge-si"}">${fmtDec(st.cvY, 2)}%</span></td>
+    </tr>
+  `;
+
+  // Interpretación de dispersión
+  const homoX = st.cvX < 30 ? "baja dispersión (homogénea)" : (st.cvX <= 70 ? "dispersión moderada" : "alta heterogeneidad");
+  const homoY = st.cvY < 30 ? "baja dispersión (homogénea)" : (st.cvY <= 70 ? "dispersión moderada" : "alta heterogeneidad");
+  document.getElementById("dispersionInterpretation").innerHTML = `
+    <strong>Interpretación de la Dispersión:</strong> El <strong>Metraje (X)</strong> presenta un rango de <strong>${fmtDec(st.rangeX, 2)} m²</strong> con una desviación estándar de <strong>${fmtDec(st.stdX, 2)} m²</strong> y un coeficiente de variación de <strong>${fmtDec(st.cvX, 2)}%</strong> (${homoX}). Por su parte, el <strong>Valor Económico (Y)</strong> exhibe un rango de <strong>${fmtMoney(st.rangeY)}</strong>, desviación estándar de <strong>${fmtMoney(st.stdY)}</strong> y un coeficiente de variación de <strong>${fmtDec(st.cvY, 2)}%</strong> (${homoY}). Esta amplitud refleja la coexistencia de lotes urbanos compactos de alto valor unitario frente a propiedades rurales extensas.
+  `;
+
+  renderDispersionCharts();
+
+  // Covarianza y Correlación de Pearson
+  document.getElementById("statCovValue").textContent = fmtSci(st.covXY);
+  document.getElementById("statPearsonValue").textContent = st.pearsonR.toFixed(4);
+  document.getElementById("statR2Quick").textContent = `${(st.r2 * 100).toFixed(2)}%`;
+
+  const absR = Math.abs(st.pearsonR);
+  let strengthLabel = "nula";
+  if (absR >= 0.75) strengthLabel = "fuerte";
+  else if (absR >= 0.45) strengthLabel = "moderada";
+  else if (absR >= 0.15) strengthLabel = "débil a moderada";
+  else if (absR > 0) strengthLabel = "muy débil";
+
+  const dirLabel = st.pearsonR >= 0 ? "positiva (directa)" : "negativa (inversa)";
+  document.getElementById("statPearsonStrength").textContent = `Asociación ${dirLabel} ${strengthLabel}`;
+
+  const markerPct = Math.max(0, Math.min(100, ((st.pearsonR + 1) / 2) * 100));
+  document.getElementById("pearsonMarker").style.left = `${markerPct}%`;
+
+  document.getElementById("correlationInterpretation").innerHTML = `
+    <strong>Interpretación de Covarianza y Pearson:</strong> La covarianza muestral (<strong>Sxy = ${fmtSci(st.covXY)} m²·USD</strong>) es ${st.covXY >= 0 ? "positiva" : "negativa"}, indicando que a medida que aumenta el metraje del terreno, el valor económico tiende a ${st.covXY >= 0 ? "incrementarse" : "disminuir"} en promedio. El coeficiente de correlación de Pearson (<strong>r = ${st.pearsonR.toFixed(4)}</strong>) confirma una <strong>asociación lineal ${dirLabel} ${strengthLabel}</strong>. El valor de r no se acerca a +1 porque el precio por m² varía drásticamente según la parroquia (ej. lotes pequeños en El Batán superan los $900/m², mientras fincas extensas en Tarqui o Yunguilla se cotizan entre $3/m² y $25/m²).
+  `;
+
+  // Regresión Lineal Simple y EMC
+  const sign1 = st.optTheta1 >= 0 ? "+" : "−";
+  document.getElementById("regressionEquationText").textContent =
+    `ŷ = ${fmtDec(st.optTheta0, 2)} ${sign1} ${fmtDec(Math.abs(st.optTheta1), 4)} · X`;
+  document.getElementById("regressionR2Badge").textContent =
+    `R² = ${st.r2.toFixed(4)} (${(st.r2 * 100).toFixed(2)}%)`;
+
+  document.getElementById("olsInterceptVal").textContent = fmtMoney(st.optTheta0);
+  document.getElementById("olsSlopeVal").textContent = `${fmtMoney(st.optTheta1)} / m²`;
+  document.getElementById("olsR2Val").textContent = st.r2.toFixed(4);
+  document.getElementById("olsR2PctHint").textContent = `${(st.r2 * 100).toFixed(2)}% de variabilidad explicada`;
+  document.getElementById("olsMseVal").textContent = fmtSci(st.optMSE);
+  document.getElementById("olsRmseHint").textContent = `REMC (√EMC): ${fmtMoney(st.optRMSE)}`;
+
+  document.getElementById("regressionInterpretation").innerHTML = `
+    <strong>Análisis del Modelo de Regresión Lineal Simple:</strong> La pendiente estimada (<strong>θ̂₁ = ${fmtMoney(st.optTheta1)}/m²</strong>) indica que, manteniendo constantes otros factores, cada metro cuadrado adicional aporta en promedio <strong>${fmtMoney(st.optTheta1)}</strong> al valor total del inmueble, partiendo de un intercepto base de <strong>θ̂₀ = ${fmtMoney(st.optTheta0)}</strong>. El coeficiente de determinación (<strong>R² = ${(st.r2 * 100).toFixed(2)}%</strong>) muestra que el metraje por sí solo explica el ${(st.r2 * 100).toFixed(2)}% de la varianza del precio, mientras que el <strong>${(100 - st.r2 * 100).toFixed(2)}%</strong> restante obedece a la ubicación geográfica (parroquia), clasificación urbana/rural y disponibilidad de servicios. El <strong>Error Medio Cuadrático (EMC = ${fmtSci(st.optMSE)})</strong> equivale a una desviación cuadrática media (REMC) de <strong>${fmtMoney(st.optRMSE)}</strong> por predicción.
+  `;
+
+  updateInteractiveCostUI();
+  renderResidualsModule();
+}
+
+function renderDispersionCharts() {
+  const st = modelStats;
+
+  // Gráfico 1: CV (%) comparativo
+  if (dispersionCvChart) dispersionCvChart.destroy();
+  dispersionCvChart = new Chart(document.getElementById("dispersionCvChart"), {
+    type: "bar",
+    data: {
+      labels: ["Metraje (X - m²)", "Valor Económico (Y - USD)"],
+      datasets: [{
+        label: "Coeficiente de Variación (CV %)",
+        data: [Number(st.cvX.toFixed(2)), Number(st.cvY.toFixed(2))],
+        backgroundColor: ["#0f766e", "#0369a1"],
+        borderRadius: 6,
+        barThickness: 58
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `CV: ${ctx.raw}%` } }
+      },
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: "Coeficiente de Variación (%)" } }
+      }
+    }
+  });
+
+  // Gráfico 2: Histograma de frecuencias + Media y ±1s
+  const varChoice = document.getElementById("dispDistVarSelector").value;
+  const values = currentFiltered.map(d => d[varChoice]);
+  const mu = varChoice === "metraje" ? st.meanX : st.meanY;
+  const sd = varChoice === "metraje" ? st.stdX : st.stdY;
+  const unit = varChoice === "metraje" ? "m²" : "USD";
+
+  document.getElementById("dispHistTitle").textContent =
+    `Frecuencia de ${varChoice === "metraje" ? "Metraje (X)" : "Valor (Y)"} · Media: ${varChoice === "metraje" ? fmtInt(mu) + " m²" : "$" + fmtInt(mu)} | s: ${varChoice === "metraje" ? fmtInt(sd) + " m²" : "$" + fmtInt(sd)}`;
+
+  const minV = Math.min(...values);
+  const maxV = Math.max(...values);
+  const binsCount = 10;
+  const step = (maxV - minV) / binsCount || 1;
+  const counts = new Array(binsCount).fill(0);
+  const labels = [];
+
+  for (let b = 0; b < binsCount; b++) {
+    const low = minV + b * step;
+    const high = low + step;
+    labels.push(varChoice === "metraje" ? `${fmtInt(low)}–${fmtInt(high)}` : `$${fmtInt(low / 1000)}k–$${fmtInt(high / 1000)}k`);
+  }
+
+  values.forEach(v => {
+    let idx = Math.floor((v - minV) / step);
+    if (idx >= binsCount) idx = binsCount - 1;
+    if (idx < 0) idx = 0;
+    counts[idx]++;
+  });
+
+  const bgColors = labels.map((_, b) => {
+    const mid = minV + (b + 0.5) * step;
+    return (mid >= mu - sd && mid <= mu + sd) ? "#0f766e" : "#94a3b8";
+  });
+
+  if (dispersionHistChart) dispersionHistChart.destroy();
+  dispersionHistChart = new Chart(document.getElementById("dispersionHistChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: `Frecuencia (${unit})`,
+        data: counts,
+        backgroundColor: bgColors,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            afterLabel: ctx => {
+              const mid = minV + (ctx.dataIndex + 0.5) * step;
+              return (mid >= mu - sd && mid <= mu + sd)
+                ? "Dentro de [Media − 1s, Media + 1s]"
+                : "Fuera de ±1 Desviación Estándar";
+            }
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { maxRotation: 35, minRotation: 20, font: { size: 10.5 } } },
+        y: { beginAtZero: true, title: { display: true, text: "N° de Terrenos" } }
+      }
+    }
+  });
+}
+
+function updateInteractiveCostUI() {
+  const st = modelStats;
+  if (st.n < 2) return;
+
+  const t0 = st.simTheta0;
+  const t1 = st.simTheta1;
+
+  document.getElementById("theta0Display").textContent = fmtMoney(t0);
+  document.getElementById("theta1Display").textContent = `${fmtMoney(t1)}/m²`;
+
+  const simEval = evaluateCost(t0, t1);
+  const excessPct = st.optCostJ > 0 ? ((simEval.costJ - st.optCostJ) / st.optCostJ) * 100 : 0;
+
+  document.getElementById("currentCostJVal").textContent = fmtSci(simEval.costJ);
+  document.getElementById("minCostJVal").textContent = fmtSci(st.optCostJ);
+  document.getElementById("currentMseSimVal").textContent = fmtSci(simEval.mse);
+
+  const excessEl = document.getElementById("excessErrorPct");
+  if (Math.abs(excessPct) < 0.05) {
+    excessEl.textContent = "0.00% (Mínimo Óptimo)";
+    excessEl.style.color = "var(--primary)";
+  } else {
+    excessEl.textContent = `+${fmtDec(excessPct, 2)}% sobre óptimo`;
+    excessEl.style.color = "var(--danger)";
+  }
+
+  document.getElementById("optimalParamsSummary").textContent =
+    `Mínimo global alcanzado en θ̂₀ = ${fmtMoney(st.optTheta0)} y θ̂₁ = ${fmtMoney(st.optTheta1)}/m².`;
+
+  renderRegressionScatterChart();
+  renderCostFunctionChart();
+
+  if (document.getElementById("residualModeSelector").value === "interactive") {
+    renderResidualsModule();
+  }
+}
+
+function renderRegressionScatterChart() {
+  const st = modelStats;
+  const scaleType = document.getElementById("regScaleSelector").value;
+  const parroquias = [...new Set(currentFiltered.map(d => d.parroquia))];
+
+  const datasets = parroquias.map((p, idx) => ({
+    type: "scatter",
+    label: p,
+    data: currentFiltered.filter(d => d.parroquia === p).map(d => ({
+      x: d.metraje,
+      y: d.valor,
+      id: d.id
+    })),
+    backgroundColor: PARROQUIA_COLORS[p] || PALETTE[idx % PALETTE.length],
+    pointRadius: 5,
+    pointHoverRadius: 7
+  }));
+
+  const xStart = Math.max(1, st.minX);
+  const xEnd = Math.max(xStart + 10, st.maxX);
+  const steps = 25;
+  const olsLine = [];
+  const simLine = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const xv = xStart + ((xEnd - xStart) * i) / steps;
+    const yOpt = st.optTheta0 + st.optTheta1 * xv;
+    const ySim = st.simTheta0 + st.simTheta1 * xv;
+    if (scaleType === "linear" || yOpt > 0) olsLine.push({ x: xv, y: yOpt });
+    if (scaleType === "linear" || ySim > 0) simLine.push({ x: xv, y: ySim });
+  }
+
+  datasets.push({
+    type: "line",
+    label: "Recta Óptima MCO (ŷ = θ̂₀ + θ̂₁x)",
+    data: olsLine,
+    borderColor: "#0f766e",
+    backgroundColor: "#0f766e",
+    borderWidth: 2.8,
+    pointRadius: 0,
+    fill: false,
+    tension: 0
+  });
+
+  const isDifferent = Math.abs(st.simTheta0 - st.optTheta0) > 1 || Math.abs(st.simTheta1 - st.optTheta1) > 0.01;
+  if (isDifferent) {
+    datasets.push({
+      type: "line",
+      label: "Recta Interactiva hθ(x) = θ₀ + θ₁x",
+      data: simLine,
+      borderColor: "#ea580c",
+      backgroundColor: "#ea580c",
+      borderWidth: 2.5,
+      borderDash: [7, 5],
+      pointRadius: 0,
+      fill: false,
+      tension: 0
+    });
+  }
+
+  if (regressionScatterChart) regressionScatterChart.destroy();
+  regressionScatterChart = new Chart(document.getElementById("regressionScatterChart"), {
+    data: { datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              if (ctx.dataset.type === "line") {
+                return `${ctx.dataset.label}: ${fmtMoney(ctx.raw.y)} en ${fmtInt(ctx.raw.x)} m²`;
+              }
+              const pt = ctx.raw;
+              const pred = st.optTheta0 + st.optTheta1 * pt.x;
+              return `${ctx.dataset.label} (#${pt.id}): ${fmtInt(pt.x)} m² | Real: ${fmtMoney(pt.y)} | Est.: ${fmtMoney(pred)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { type: scaleType, title: { display: true, text: "Variable Explicativa X: Metraje (m²)" } },
+        y: { type: scaleType, title: { display: true, text: "Variable Respuesta Y: Valor Económico (USD)" } }
+      }
+    }
+  });
+}
+
+function renderCostFunctionChart() {
+  const st = modelStats;
+  const span1 = Math.max(Math.abs(st.optTheta1) * 2.5, 60);
+  const startT1 = st.optTheta1 - span1;
+  const endT1 = st.optTheta1 + span1;
+  const pointsCount = 40;
+  const curveData = [];
+
+  for (let i = 0; i <= pointsCount; i++) {
+    const t1Val = startT1 + ((endT1 - startT1) * i) / pointsCount;
+    const { costJ } = evaluateCost(st.simTheta0, t1Val);
+    curveData.push({ x: Number(t1Val.toFixed(2)), y: costJ });
+  }
+
+  const currentEval = evaluateCost(st.simTheta0, st.simTheta1);
+  const optEval = evaluateCost(st.optTheta0, st.optTheta1);
+
+  if (costFunctionChart) costFunctionChart.destroy();
+  costFunctionChart = new Chart(document.getElementById("costFunctionChart"), {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          type: "line",
+          label: "Curva J(θ₁) con θ₀ actual",
+          data: curveData,
+          borderColor: "#0369a1",
+          backgroundColor: "rgba(3, 105, 161, 0.08)",
+          borderWidth: 2.3,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.25
+        },
+        {
+          type: "scatter",
+          label: "Mínimo Global Óptimo (θ̂₀, θ̂₁)",
+          data: [{ x: Number(st.optTheta1.toFixed(2)), y: optEval.costJ }],
+          backgroundColor: "#16a34a",
+          borderColor: "#ffffff",
+          borderWidth: 2,
+          pointRadius: 8,
+          pointHoverRadius: 10
+        },
+        {
+          type: "scatter",
+          label: "Parámetro Actual (θ₀, θ₁)",
+          data: [{ x: Number(st.simTheta1.toFixed(2)), y: currentEval.costJ }],
+          backgroundColor: "#ea580c",
+          borderColor: "#ffffff",
+          borderWidth: 2,
+          pointRadius: 8,
+          pointHoverRadius: 10
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.dataset.label}: θ₁ = $${ctx.raw.x}/m² | J = ${fmtSci(ctx.raw.y)}`
+          }
+        }
+      },
+      scales: {
+        x: { type: "linear", title: { display: true, text: "Pendiente θ₁ (USD / m²)" } },
+        y: { title: { display: true, text: "Costo J(θ₀, θ₁)" } }
+      }
+    }
+  });
+}
+
+function renderResidualsModule() {
+  const st = modelStats;
+  if (st.n < 2) return;
+
+  const mode = document.getElementById("residualModeSelector").value;
+  const t0 = mode === "ols" ? st.optTheta0 : st.simTheta0;
+  const t1 = mode === "ols" ? st.optTheta1 : st.simTheta1;
+
+  const resPoints = currentFiltered.map(d => {
+    const yHat = t0 + t1 * d.metraje;
+    const e = d.valor - yHat;
+    return { x: d.metraje, y: e, id: d.id, parroquia: d.parroquia, real: d.valor, pred: yHat };
+  });
+
+  const errs = resPoints.map(p => p.y);
+  const meanE = mean(errs);
+  const maxE = Math.max(...errs);
+  const minE = Math.min(...errs);
+  const rmseRef = Math.sqrt(mean(errs.map(e => e * e)));
+  const withinCount = errs.filter(e => Math.abs(e) <= rmseRef).length;
+  const withinPct = (withinCount / errs.length) * 100;
+
+  document.getElementById("resMeanVal").textContent = fmtMoney(meanE);
+  document.getElementById("resMaxVal").textContent = (maxE >= 0 ? "+" : "") + fmtMoney(maxE);
+  document.getElementById("resMinVal").textContent = fmtMoney(minE);
+  document.getElementById("resWithinRmse").textContent = `${fmtDec(withinPct, 1)}% (${withinCount}/${errs.length})`;
+
+  // Gráfico de dispersión de residuos e_i vs X
+  const posRes = resPoints.filter(p => p.y >= 0);
+  const negRes = resPoints.filter(p => p.y < 0);
+
+  if (residualsScatterChart) residualsScatterChart.destroy();
+  residualsScatterChart = new Chart(document.getElementById("residualsScatterChart"), {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Residuo Positivo (Real > Estimado)",
+          data: posRes,
+          backgroundColor: "rgba(15, 118, 110, 0.8)",
+          pointRadius: 5
+        },
+        {
+          label: "Residuo Negativo (Real < Estimado)",
+          data: negRes,
+          backgroundColor: "rgba(220, 38, 38, 0.78)",
+          pointRadius: 5
+        },
+        {
+          type: "line",
+          label: "Línea Cero (e = 0)",
+          data: [{ x: st.minX, y: 0 }, { x: st.maxX, y: 0 }],
+          borderColor: "#0f172a",
+          borderWidth: 1.8,
+          borderDash: [5, 5],
+          pointRadius: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              if (ctx.dataset.type === "line") return "Error Cero (e = 0)";
+              const p = ctx.raw;
+              return `#${p.id} (${p.parroquia}): ${fmtInt(p.x)} m² | Residuo: ${fmtMoney(p.y)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: "Metraje X (m²)" } },
+        y: { title: { display: true, text: "Residuo eᵢ = yᵢ − ŷᵢ (USD)" } }
+      }
+    }
+  });
+
+  // Histograma de residuos
+  const bins = 10;
+  const rStep = (maxE - minE) / bins || 1;
+  const rCounts = new Array(bins).fill(0);
+  const rLabels = [];
+  for (let b = 0; b < bins; b++) {
+    const low = minE + b * rStep;
+    const high = low + rStep;
+    rLabels.push(`$${fmtInt(low / 1000)}k a $${fmtInt(high / 1000)}k`);
+  }
+  errs.forEach(e => {
+    let idx = Math.floor((e - minE) / rStep);
+    if (idx >= bins) idx = bins - 1;
+    if (idx < 0) idx = 0;
+    rCounts[idx]++;
+  });
+
+  if (residualsHistChart) residualsHistChart.destroy();
+  residualsHistChart = new Chart(document.getElementById("residualsHistChart"), {
+    type: "bar",
+    data: {
+      labels: rLabels,
+      datasets: [{
+        label: "Frecuencia de Residuos",
+        data: rCounts,
+        backgroundColor: "#0369a1",
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { maxRotation: 35, minRotation: 20, font: { size: 10.5 } } },
+        y: { beginAtZero: true, title: { display: true, text: "N° de Terrenos" } }
+      }
+    }
+  });
+
+  // Análisis de capacidad predictiva
+  document.getElementById("predictiveInterpretation").innerHTML = `
+    <strong>Análisis de Residuos y Capacidad Predictiva:</strong> El <strong>${fmtDec(withinPct, 1)}%</strong> de los terrenos se ubica dentro de una banda de error de ±1 REMC (<strong>${fmtMoney(rmseRef)}</strong>). Sin embargo, el diagrama de residuos evidencia <strong>heterocedasticidad</strong> (la dispersión del error crece conforme aumenta el metraje) y residuos positivos pronunciados en zonas urbanas consolidadas (como El Batán y San Joaquín), donde terrenos de menor superficie alcanzan precios elevados. En consecuencia, un modelo univariado basado exclusivamente en el metraje posee una <strong>capacidad predictiva limitada (R² = ${(st.r2 * 100).toFixed(2)}%)</strong> para todo el cantón; al filtrar por una parroquia específica en el panel izquierdo, observarás cómo los residuos se reducen y el ajuste lineal mejora sustancialmente.
+  `;
+}
+
+// ==========================================
+// 3. FILTROS, TABLAS Y GRÁFICOS EXPLORATORIOS
+// ==========================================
+function initControlsFromData() {
+  const parroquias = [...new Set(allRecords.map(d => d.parroquia))].sort();
+  state.parroquias = new Set(parroquias);
+
+  const counts = {};
+  allRecords.forEach(d => counts[d.parroquia] = (counts[d.parroquia] || 0) + 1);
+
+  const pContainer = document.getElementById("parroquiaFilters");
+  pContainer.innerHTML = parroquias.map(p => `
+    <div class="check-item">
+      <label>
+        <input type="checkbox" class="parroquia-cb" value="${p}" checked />
+        <span>${p}</span>
+      </label>
+      <span class="pill-count">${counts[p]}</span>
+    </div>
+  `).join("");
+
+  document.querySelectorAll(".parroquia-cb").forEach(cb => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.parroquias.add(cb.value);
+      else state.parroquias.delete(cb.value);
+      applyFilters();
+    });
+  });
+
+  const m2Vals = allRecords.map(d => d.valor_m2);
+  const areaVals = allRecords.map(d => d.metraje);
+  const priceVals = allRecords.map(d => d.valor);
+
+  const minM2 = Math.floor(Math.min(...m2Vals));
+  const maxM2 = Math.ceil(Math.max(...m2Vals));
+  const minArea = Math.floor(Math.min(...areaVals));
+  const maxArea = Math.ceil(Math.max(...areaVals));
+  const minPrice = Math.floor(Math.min(...priceVals));
+  const maxPrice = Math.ceil(Math.max(...priceVals));
+
+  Object.assign(state, { minM2, maxM2, minArea, maxArea, minPrice, maxPrice });
+
+  document.getElementById("minM2").value = minM2;
+  document.getElementById("maxM2").value = maxM2;
+  const slider = document.getElementById("sliderMaxM2");
+  slider.min = minM2;
+  slider.max = maxM2;
+  slider.value = maxM2;
+  document.getElementById("sliderM2Label").textContent = "$" + fmtInt(maxM2);
+
+  document.getElementById("minArea").value = minArea;
+  document.getElementById("maxArea").value = maxArea;
+  document.getElementById("minPrice").value = minPrice;
+  document.getElementById("maxPrice").value = maxPrice;
+
+  const colContainer = document.getElementById("columnToggles");
+  colContainer.innerHTML = COLUMNS_CONFIG.map((c, idx) => `
+    <div class="check-item">
+      <label>
+        <input type="checkbox" data-col-idx="${idx}" ${c.visible ? "checked" : ""} />
+        <span>${c.label}</span>
+      </label>
+    </div>
+  `).join("");
+
+  colContainer.querySelectorAll("input").forEach(cb => {
+    cb.addEventListener("change", () => {
+      COLUMNS_CONFIG[cb.dataset.colIdx].visible = cb.checked;
+      renderTable();
+    });
+  });
+}
+
+function applyFilters() {
+  const q = state.search.trim().toLowerCase();
+
+  currentFiltered = allRecords.filter(d => {
+    if (!state.parroquias.has(d.parroquia)) return false;
+    if (d.valor_m2 < state.minM2 || d.valor_m2 > state.maxM2) return false;
+    if (d.metraje < state.minArea || d.metraje > state.maxArea) return false;
+    if (d.valor < state.minPrice || d.valor > state.maxPrice) return false;
+    if (state.zona !== "ALL" && d.zona !== state.zona) return false;
+    if (state.servicios !== "ALL" && d.servicios !== state.servicios) return false;
+    if (state.alcantarillado !== "ALL" && d.alcantarillado !== state.alcantarillado) return false;
+    if (state.topografia !== "ALL" && d.topografia !== state.topografia) return false;
+    if (q) {
+      const hay = `${d.id} ${d.parroquia} ${d.sector} ${d.nombre} ${d.zona}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  updateKPIs();
+  updateMap();
+  computeStatisticalModel();
+  updateCharts();
+  renderTable();
+  renderSummaryTable();
+}
+
+function updateKPIs() {
+  const n = currentFiltered.length;
+  const total = allRecords.length;
+  document.getElementById("kpiCount").textContent = n;
+  document.getElementById("kpiCountSub").textContent = `${((n / (total || 1)) * 100).toFixed(1)}% de ${total} registros`;
+  document.getElementById("statusText").textContent = `Mostrando ${n} de ${total} terrenos`;
+
+  if (!n) {
+    document.getElementById("kpiAvgM2").textContent = "$0.00";
+    document.getElementById("kpiRangeM2").textContent = "Sin datos en este filtro";
+    document.getElementById("kpiAvgArea").textContent = "0 m²";
+    document.getElementById("kpiMedArea").textContent = "Mediana: 0 m²";
+    document.getElementById("kpiAvgPrice").textContent = "$0";
+    document.getElementById("kpiSumPrice").textContent = "Suma: $0";
+    return;
+  }
+
+  const m2 = currentFiltered.map(d => d.valor_m2);
+  const areas = currentFiltered.map(d => d.metraje);
+  const prices = currentFiltered.map(d => d.valor);
+
+  document.getElementById("kpiAvgM2").textContent = fmtMoney(mean(m2));
+  document.getElementById("kpiRangeM2").textContent = `Rango: ${fmtMoney(Math.min(...m2))} – ${fmtMoney(Math.max(...m2))}`;
+  document.getElementById("kpiAvgArea").textContent = `${fmtInt(mean(areas))} m²`;
+  document.getElementById("kpiMedArea").textContent = `Mediana: ${fmtInt(median(areas))} m²`;
+  document.getElementById("kpiAvgPrice").textContent = "$" + fmtInt(mean(prices));
+  const sumM = prices.reduce((a, b) => a + b, 0) / 1e6;
+  document.getElementById("kpiSumPrice").textContent = `Suma acumulada: $${sumM.toFixed(2)}M`;
+}
+
+function computeMetric(items, metric) {
+  if (!items.length) return 0;
+  if (metric === "count") return items.length;
+  if (metric === "avg_m2") return mean(items.map(d => d.valor_m2));
+  if (metric === "med_m2") return median(items.map(d => d.valor_m2));
+  if (metric === "avg_area") return mean(items.map(d => d.metraje));
+  if (metric === "avg_price") return mean(items.map(d => d.valor));
+  return 0;
+}
+
+function updateCharts() {
+  const metric = document.getElementById("metricSelector").value;
+  const metricNames = {
+    avg_m2: "Promedio Valor por m² ($/m²)",
+    med_m2: "Mediana Valor por m² ($/m²)",
+    count: "Cantidad de Terrenos (N°)",
+    avg_area: "Promedio de Metraje (m²)",
+    avg_price: "Promedio Valor Total ($)"
+  };
+
+  document.getElementById("barChartTitle").textContent = `Comparativa por Parroquia: ${metricNames[metric]}`;
+
+  const parroquias = [...new Set(currentFiltered.map(d => d.parroquia))];
+  const groupedP = parroquias.map(p => ({
+    label: p,
+    val: computeMetric(currentFiltered.filter(d => d.parroquia === p), metric)
+  })).sort((a, b) => b.val - a.val);
+
+  if (parroquiaChart) parroquiaChart.destroy();
+  parroquiaChart = new Chart(document.getElementById("parroquiaChart"), {
+    type: "bar",
+    data: {
+      labels: groupedP.map(x => x.label),
+      datasets: [{
+        label: metricNames[metric],
+        data: groupedP.map(x => Number(x.val.toFixed(2))),
+        backgroundColor: groupedP.map(x => PARROQUIA_COLORS[x.label] || "#0f766e"),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  const featKey = document.getElementById("featureGroupSelector").value;
+  const featCats = [...new Set(currentFiltered.map(d => d[featKey]))].sort();
+  const featData = featCats.map(cat => Number(computeMetric(currentFiltered.filter(d => d[featKey] === cat), metric).toFixed(2)));
+
+  if (featureChart) featureChart.destroy();
+  featureChart = new Chart(document.getElementById("featureChart"), {
+    type: "bar",
+    data: {
+      labels: featCats,
+      datasets: [{
+        label: metricNames[metric],
+        data: featData,
+        backgroundColor: ["#0f766e", "#0369a1", "#d97706"],
+        borderRadius: 6,
+        barThickness: 54
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  const yKey = document.getElementById("scatterYSelector").value;
+  const scaleType = document.getElementById("scatterScaleSelector").value;
+  const scatterDatasets = parroquias.map((p, idx) => ({
+    label: p,
+    data: currentFiltered.filter(d => d.parroquia === p).map(d => ({
+      x: d.metraje,
+      y: d[yKey],
+      id: d.id
+    })),
+    backgroundColor: PARROQUIA_COLORS[p] || PALETTE[idx % PALETTE.length],
+    pointRadius: 5,
+    pointHoverRadius: 7
+  }));
+
+  if (scatterChart) scatterChart.destroy();
+  scatterChart = new Chart(document.getElementById("scatterChart"), {
+    type: "scatter",
+    data: { datasets: scatterDatasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const pt = ctx.raw;
+              return `${ctx.dataset.label} (ID #${pt.id}): ${fmtInt(pt.x)} m² | ${fmtMoney(pt.y)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { type: scaleType, title: { display: true, text: "Metraje (m²)" } },
+        y: { type: scaleType, title: { display: true, text: yKey === "valor_m2" ? "Valor por m² (USD)" : "Valor Total (USD)" } }
+      }
+    }
+  });
+}
+
+function renderTable() {
+  const activeCols = COLUMNS_CONFIG.filter(c => c.visible);
+  const thead = document.getElementById("tableHead");
+  thead.innerHTML = `<tr>${activeCols.map(c => {
+    const arrow = sortCol === c.key ? (sortAsc ? " ▲" : " ▼") : "";
+    return `<th data-sort="${c.key}">${c.label}${arrow}</th>`;
+  }).join("")}</tr>`;
+
+  thead.querySelectorAll("th").forEach(th => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (sortCol === key) sortAsc = !sortAsc;
+      else { sortCol = key; sortAsc = true; }
+      renderTable();
+    });
+  });
+
+  const sorted = [...currentFiltered].sort((a, b) => {
+    const va = a[sortCol], vb = b[sortCol];
+    if (typeof va === "number" && typeof vb === "number") return sortAsc ? va - vb : vb - va;
+    return sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+  });
+
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = sorted.map(row => `<tr>${activeCols.map(c => {
+    const val = row[c.key];
+    if (c.key === "valor_m2") return `<td><strong>${fmtMoney(val)}</strong></td>`;
+    if (c.key === "valor") return `<td>$${fmtInt(val)}</td>`;
+    if (c.key === "metraje") return `<td>${Number(val).toLocaleString("en-US")} m²</td>`;
+    if (c.key === "servicios" || c.key === "alcantarillado") {
+      return `<td><span class="badge ${val === "Si" ? "badge-si" : "badge-no"}">${val}</span></td>`;
+    }
+    if (c.key === "zona") {
+      return `<td><span class="badge ${val === "Urbano" ? "badge-urb" : "badge-rur"}">${val}</span></td>`;
+    }
+    if (c.key === "url") {
+      return val && val.startsWith("http")
+        ? `<td><a class="link-btn" href="${val}" target="_blank" rel="noopener">Ver aviso ↗</a></td>`
+        : `<td style="color:#64748b; max-width:200px; overflow:hidden; text-overflow:ellipsis;" title="${val}">${val || "—"}</td>`;
+    }
+    return `<td>${val}</td>`;
+  }).join("")}</tr>`).join("");
+}
+
+function renderSummaryTable() {
+  const parroquias = [...new Set(currentFiltered.map(d => d.parroquia))].sort();
+  const tbody = document.getElementById("summaryBody");
+
+  tbody.innerHTML = parroquias.map(p => {
+    const sub = currentFiltered.filter(d => d.parroquia === p);
+    const m2 = sub.map(d => d.valor_m2);
+    return `
+      <tr>
+        <td><strong>${p}</strong></td>
+        <td>${sub.length}</td>
+        <td><strong>${fmtMoney(mean(m2))}</strong></td>
+        <td>${fmtMoney(median(m2))}</td>
+        <td>${fmtMoney(Math.min(...m2))}</td>
+        <td>${fmtMoney(Math.max(...m2))}</td>
+        <td>${fmtInt(mean(sub.map(d => d.metraje)))} m²</td>
+        <td>$${fmtInt(mean(sub.map(d => d.valor)))}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function loadSheetData(sheetName) {
+  if (!workbookRef) return;
+  const ws = workbookRef.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+  const groupCounters = {};
+
+  const mapped = rows.map((r, i) => {
+    const clean = {};
+    Object.keys(r).forEach(k => {
+      clean[k.trim()] = typeof r[k] === "string" ? r[k].trim() : r[k];
+    });
+    const rawUrl = String(clean["URL"] || "");
+    const fullUrl = rawUrl.startsWith("http") ? rawUrl : (rawUrl.startsWith("vecl") ? URL_PREFIX + rawUrl : rawUrl);
+    const p = String(clean["Parroquia"] || "Sin parroquia");
+    const idx = groupCounters[p] || 0;
+    groupCounters[p] = idx + 1;
+
+    const customLat = parseFloat(clean["Latitud"] || clean["Lat"] || clean["lat"]);
+    const customLng = parseFloat(clean["Longitud"] || clean["Lng"] || clean["Lon"] || clean["lng"]);
+    const geo = geocodeRecord(p, fullUrl, idx, customLat, customLng);
+
+    return {
+      id: Number(clean["ID"] || i + 1),
+      nombre: String(clean["Nombre"] || "—"),
+      metraje: parseFloat(clean["Metraje"]) || 0,
+      valor: parseFloat(clean["Valor"]) || 0,
+      zona: String(clean["Rural- Urbano"] || "Rural"),
+      alcantarillado: String(clean["Alcantarillado"] || "No"),
+      servicios: String(clean["Servicios Basicos"] || "No"),
+      topografia: String(clean["Plano - Irregular"] || "Plano"),
+      parroquia: p,
+      valor_m2: parseFloat(clean["Valor por m2"]) || 0,
+      url: fullUrl,
+      lat: geo.lat,
+      lng: geo.lng,
+      sector: geo.sector
+    };
+  }).filter(d => d.metraje > 0 || d.valor > 0);
+
+  if (mapped.length) {
+    allRecords = mapped;
+    document.getElementById("datasetSubtitle").textContent = `Hoja activa: ${sheetName} (${allRecords.length} registros)`;
+    initControlsFromData();
+    applyFilters();
+  } else {
+    alert("La hoja seleccionada no tiene el formato de terrenos (columnas Metraje, Valor, Parroquia, etc.).");
+  }
+}
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const data = new Uint8Array(e.target.result);
+    workbookRef = XLSX.read(data, { type: "array" });
+    const sel = document.getElementById("sheetSelector");
+    sel.innerHTML = workbookRef.SheetNames.map(s => `<option value="${s}">${s}</option>`).join("");
+    sel.style.display = "inline-block";
+
+    const preferred = workbookRef.SheetNames.includes("TERRENOSFINAL4") ? "TERRENOSFINAL4" : workbookRef.SheetNames[0];
+    sel.value = preferred;
+    loadSheetData(preferred);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ==========================================
+// 4. EVENTOS DE INTERFAZ Y SIMULACIÓN
+// ==========================================
+document.getElementById("fileInput").addEventListener("change", e => handleFile(e.target.files[0]));
+document.getElementById("sheetSelector").addEventListener("change", e => loadSheetData(e.target.value));
+
+const dropZone = document.getElementById("dropZone");
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  handleFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById("btnParroquiasAll").addEventListener("click", () => {
+  document.querySelectorAll(".parroquia-cb").forEach(cb => { cb.checked = true; state.parroquias.add(cb.value); });
+  applyFilters();
+});
+
+document.getElementById("btnParroquiasNone").addEventListener("click", () => {
+  document.querySelectorAll(".parroquia-cb").forEach(cb => cb.checked = false);
+  state.parroquias.clear();
+  applyFilters();
+});
+
+document.getElementById("minM2").addEventListener("input", e => { state.minM2 = parseFloat(e.target.value) || 0; applyFilters(); });
+document.getElementById("maxM2").addEventListener("input", e => {
+  state.maxM2 = parseFloat(e.target.value) || 999999;
+  document.getElementById("sliderMaxM2").value = state.maxM2;
+  document.getElementById("sliderM2Label").textContent = "$" + fmtInt(state.maxM2);
+  applyFilters();
+});
+
+document.getElementById("sliderMaxM2").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  state.maxM2 = v;
+  document.getElementById("maxM2").value = v;
+  document.getElementById("sliderM2Label").textContent = "$" + fmtInt(v);
+  applyFilters();
+});
+
+document.getElementById("minArea").addEventListener("input", e => { state.minArea = parseFloat(e.target.value) || 0; applyFilters(); });
+document.getElementById("maxArea").addEventListener("input", e => { state.maxArea = parseFloat(e.target.value) || 9999999; applyFilters(); });
+document.getElementById("minPrice").addEventListener("input", e => { state.minPrice = parseFloat(e.target.value) || 0; applyFilters(); });
+document.getElementById("maxPrice").addEventListener("input", e => { state.maxPrice = parseFloat(e.target.value) || 999999999; applyFilters(); });
+
+document.querySelectorAll(".seg-group").forEach(group => {
+  const filterKey = group.dataset.filter;
+  group.querySelectorAll(".seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      group.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state[filterKey] = btn.dataset.val;
+      applyFilters();
+    });
+  });
+});
+
+// Eventos exclusivos del Mapa
+document.getElementById("mapViewMode").addEventListener("change", updateMap);
+document.getElementById("mapColorBy").addEventListener("change", updateMap);
+document.getElementById("mapSizeBy").addEventListener("change", updateMap);
+document.getElementById("mapBaseLayer").addEventListener("change", e => setMapBaseLayer(e.target.value));
+
+document.getElementById("toggleCantonBorder").addEventListener("change", e => {
+  if (!cuencaMap || !cantonBoundaryLayer) return;
+  if (e.target.checked) cantonBoundaryLayer.addTo(cuencaMap);
+  else cuencaMap.removeLayer(cantonBoundaryLayer);
+});
+
+document.getElementById("btnZoomCuenca").addEventListener("click", () => cuencaMap.setView([-2.935, -79.015], 12));
+document.getElementById("btnZoomUrban").addEventListener("click", () => cuencaMap.setView([-2.905, -79.012], 13));
+document.getElementById("btnZoomAll").addEventListener("click", () => {
+  if (currentFiltered.length) {
+    const bounds = L.latLngBounds(currentFiltered.map(d => [d.lat, d.lng]));
+    cuencaMap.fitBounds(bounds.pad(0.15));
+  } else {
+    cuencaMap.setView([-3.06, -79.14], 10);
+  }
+});
+
+// Eventos del Módulo Estadístico y Función de Costo Interactiva
+document.getElementById("dispDistVarSelector").addEventListener("change", renderDispersionCharts);
+document.getElementById("regScaleSelector").addEventListener("change", renderRegressionScatterChart);
+document.getElementById("residualModeSelector").addEventListener("change", renderResidualsModule);
+
+document.getElementById("theta0Slider").addEventListener("input", e => {
+  modelStats.simTheta0 = parseFloat(e.target.value) || 0;
+  document.getElementById("theta0Input").value = modelStats.simTheta0.toFixed(2);
+  updateInteractiveCostUI();
+});
+
+document.getElementById("theta0Input").addEventListener("input", e => {
+  modelStats.simTheta0 = parseFloat(e.target.value) || 0;
+  document.getElementById("theta0Slider").value = modelStats.simTheta0;
+  updateInteractiveCostUI();
+});
+
+document.getElementById("theta1Slider").addEventListener("input", e => {
+  modelStats.simTheta1 = parseFloat(e.target.value) || 0;
+  document.getElementById("theta1Input").value = modelStats.simTheta1.toFixed(4);
+  updateInteractiveCostUI();
+});
+
+document.getElementById("theta1Input").addEventListener("input", e => {
+  modelStats.simTheta1 = parseFloat(e.target.value) || 0;
+  document.getElementById("theta1Slider").value = modelStats.simTheta1;
+  updateInteractiveCostUI();
+});
+
+document.getElementById("btnSnapOptimal").addEventListener("click", () => {
+  modelStats.simTheta0 = modelStats.optTheta0;
+  modelStats.simTheta1 = modelStats.optTheta1;
+  syncCostSlidersToOptimum();
+  updateInteractiveCostUI();
+});
+
+document.getElementById("btnPerturbTheta").addEventListener("click", () => {
+  modelStats.simTheta0 = modelStats.optTheta0 * 0.65;
+  modelStats.simTheta1 = modelStats.optTheta1 + 35;
+  document.getElementById("theta0Slider").value = modelStats.simTheta0;
+  document.getElementById("theta0Input").value = modelStats.simTheta0.toFixed(2);
+  document.getElementById("theta1Slider").value = modelStats.simTheta1;
+  document.getElementById("theta1Input").value = modelStats.simTheta1.toFixed(4);
+  updateInteractiveCostUI();
+});
+
+// Eventos generales de gráficos, tablas y pestañas
+document.getElementById("metricSelector").addEventListener("change", updateCharts);
+document.getElementById("featureGroupSelector").addEventListener("change", updateCharts);
+document.getElementById("scatterYSelector").addEventListener("change", updateCharts);
+document.getElementById("scatterScaleSelector").addEventListener("change", updateCharts);
+document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value; applyFilters(); });
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "tabMap" && cuencaMap) {
+      setTimeout(() => cuencaMap.invalidateSize(), 120);
+    }
+  });
+});
+
+document.getElementById("btnResetAll").addEventListener("click", () => {
+  state.zona = "ALL";
+  state.servicios = "ALL";
+  state.alcantarillado = "ALL";
+  state.topografia = "ALL";
+  state.search = "";
+  document.getElementById("searchInput").value = "";
+  document.querySelectorAll(".seg-group").forEach(g => {
+    g.querySelectorAll(".seg-btn").forEach((b, i) => b.classList.toggle("active", i === 0));
+  });
+  initControlsFromData();
+  applyFilters();
+});
+
+document.getElementById("btnExportExcel").addEventListener("click", () => {
+  const exportRows = currentFiltered.map(d => ({
+    ID: d.id,
+    Nombre: d.nombre,
+    Parroquia: d.parroquia,
+    Sector: d.sector,
+    "Valor por m2": d.valor_m2,
+    "Valor Total": d.valor,
+    Metraje: d.metraje,
+    "Rural - Urbano": d.zona,
+    "Servicios Basicos": d.servicios,
+    Alcantarillado: d.alcantarillado,
+    "Plano - Irregular": d.topografia,
+    Latitud: d.lat,
+    Longitud: d.lng,
+    URL: d.url
+  }));
+  const ws = XLSX.utils.json_to_sheet(exportRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "TerrenosFiltrados");
+  XLSX.writeFile(wb, "Terrenos_Cuenca_Filtrados.xlsx");
+});
+
+// Arranque inicial
+initMap();
+initControlsFromData();
+applyFilters();
+</script>
+</body>
+</html>
